@@ -2039,6 +2039,7 @@ public final class io/modelcontextprotocol/kotlin/sdk/types/GetSkillRequest : io
 	public final fun copy (Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequestParams;)Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequest;
 	public static synthetic fun copy$default (Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequest;Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequestParams;ILjava/lang/Object;)Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequest;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMeta-VI-3G7E ()Lkotlinx/serialization/json/JsonObject;
 	public fun getMethod ()Lio/modelcontextprotocol/kotlin/sdk/types/Method;
 	public fun getParams ()Lio/modelcontextprotocol/kotlin/sdk/types/GetSkillRequestParams;
 	public synthetic fun getParams ()Lio/modelcontextprotocol/kotlin/sdk/types/RequestParams;
@@ -5225,7 +5226,7 @@ public final class io/modelcontextprotocol/kotlin/sdk/types/SkillsExtensionSetti
 
 public final class io/modelcontextprotocol/kotlin/sdk/types/SkillsKt {
 	public static final field SKILLS_EXTENSION_ID Ljava/lang/String;
-	public static final fun getSkillsExtension (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;)Lio/modelcontextprotocol/kotlin/sdk/types/SkillsExtensionSettings;
+	public static final fun skillsExtension (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;)Lio/modelcontextprotocol/kotlin/sdk/types/SkillsExtensionSettings;
 	public static final fun withSkillsExtension (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;Lio/modelcontextprotocol/kotlin/sdk/types/SkillsExtensionSettings;)Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;
 	public static synthetic fun withSkillsExtension$default (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;Lio/modelcontextprotocol/kotlin/sdk/types/SkillsExtensionSettings;ILjava/lang/Object;)Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;
 }

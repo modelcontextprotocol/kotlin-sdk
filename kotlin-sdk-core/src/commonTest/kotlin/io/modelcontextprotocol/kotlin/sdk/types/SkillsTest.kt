@@ -149,14 +149,43 @@ class SkillsTest {
     }
 
     @Test
-    fun `should encode required cache fields with defaults`() {
+    fun `should encode cache fields with defaults`() {
         McpJson.encodeToString(ListSkillsResult(skills = emptyList())) shouldEqualJson """
             {"resultType": "complete", "skills": [], "ttlMs": 0, "cacheScope": "private"}
         """.trimIndent()
     }
 
     @Test
-    fun `should reject skill entries the spec marks invalid`() {
+    fun `should default cache fields when the server omits them`() {
+        val result = McpJson.decodeFromString<ListSkillsResult>("""{"skills": []}""")
+
+        result.ttlMs shouldBe 0
+        result.cacheScope shouldBe CacheScope.Private
+    }
+
+    @Test
+    fun `should decode a skills get result whose entry fails spec checks`() {
+        val json = """
+            {
+              "skill": {
+                "uri": "skill://a/SKILL.md",
+                "frontmatter": {},
+                "resources": [{"uri": "skill://a/SKILL.md", "digest": "sha256:ABC", "size": -1}]
+              }
+            }
+        """.trimIndent()
+
+        val result = McpJson.decodeFromString<GetSkillResult>(json)
+
+        result.skill.name.shouldBeNull()
+        result.skill.description.shouldBeNull()
+        result.skill.resources shouldBe SkillResources.Files(
+            listOf(SkillResource(uri = "skill://a/SKILL.md", digest = "sha256:ABC", size = -1)),
+        )
+    }
+
+    @Test
+    fun `should reject malformed skill resources`() {
         fun skillWith(resources: String, frontmatter: String = """{"name": "a", "description": "b"}""") =
             """{"uri": "skill://a/SKILL.md", "frontmatter": $frontmatter, "resources": $resources}"""
 
@@ -166,15 +195,6 @@ class SkillsTest {
                 """{"uri": "skill://a/SKILL.md", "frontmatter": {"name": "a", "description": "b"}}""",
             )
         }
-        shouldThrow<IllegalArgumentException> {
-            McpJson.decodeFromString<Skill>(skillWith("\"dynamic\"", """{"name": "a"}"""))
-        }
-        shouldThrow<IllegalArgumentException> {
-            McpJson.decodeFromString<Skill>(
-                skillWith("""[{"uri": "skill://a/SKILL.md", "digest": "sha256:ABC", "size": 1}]"""),
-            )
-        }
-        shouldThrow<IllegalArgumentException> { ListSkillsResult(skills = emptyList(), ttlMs = -1) }
     }
 
     @Test
@@ -189,8 +209,8 @@ class SkillsTest {
               }
             }
         """.trimIndent()
-        capabilities.skillsExtension shouldBe SkillsExtensionSettings(directoryRead = true)
-        ServerCapabilities().skillsExtension.shouldBeNull()
+        capabilities.skillsExtension() shouldBe SkillsExtensionSettings(directoryRead = true)
+        ServerCapabilities().skillsExtension().shouldBeNull()
     }
 
     @Test
@@ -203,6 +223,6 @@ class SkillsTest {
 
         capabilities.resources shouldBe ServerCapabilities.Resources(subscribe = true)
         capabilities.extensions?.get("io.modelcontextprotocol/ui") shouldBe ui
-        capabilities.skillsExtension shouldBe SkillsExtensionSettings()
+        capabilities.skillsExtension() shouldBe SkillsExtensionSettings()
     }
 }
