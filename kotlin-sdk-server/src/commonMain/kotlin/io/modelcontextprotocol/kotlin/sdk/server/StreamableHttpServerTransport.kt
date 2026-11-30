@@ -936,6 +936,10 @@ private fun String?.accepts(mime: ContentType): Boolean {
 /**
  * Answers 406 unless the POST accepts both `application/json` and `text/event-stream`, or 415 unless
  * its body is `application/json`. Returns `true` when it has answered.
+ *
+ * A malformed `Content-Type` header counts as unsupported rather than throwing: the dual-era route
+ * runs this before its exception handling, where an escaping [BadContentTypeFormatException] would
+ * surface as a 500 instead of a JSON-RPC client error.
  */
 internal suspend fun ApplicationCall.rejectUnsupportedPostMediaTypes(): Boolean {
     val acceptHeader = request.header(HttpHeaders.Accept)
@@ -947,7 +951,12 @@ internal suspend fun ApplicationCall.rejectUnsupportedPostMediaTypes(): Boolean 
         )
         return true
     }
-    if (!request.contentType().match(ContentType.Application.Json)) {
+    val contentType = try {
+        request.contentType()
+    } catch (_: BadContentTypeFormatException) {
+        null
+    }
+    if (contentType?.match(ContentType.Application.Json) != true) {
         reject(
             HttpStatusCode.UnsupportedMediaType,
             RPCError.ErrorCode.CONNECTION_CLOSED,
