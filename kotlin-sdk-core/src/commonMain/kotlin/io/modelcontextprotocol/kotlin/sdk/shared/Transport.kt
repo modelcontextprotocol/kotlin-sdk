@@ -20,6 +20,7 @@ public interface Transport {
 
     /**
      * Sends a JSON-RPC message (request or response).
+     * Send failures propagate to the caller. Use [onError] for background failures.
      *
      * @param message the JSON-RPC message to send, either a request or a response
      * @param options optional transport-specific options that control sending behavior;
