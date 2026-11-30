@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.types
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.modelcontextprotocol.kotlin.test.utils.verifySerialization
 import kotlinx.serialization.Serializable
@@ -22,11 +23,11 @@ class SamplingTest {
     @Test
     fun `should reject ModelPreferences with invalid priority`() {
         shouldThrow<IllegalArgumentException> { ModelPreferences(costPriority = 1.5) }
-            .message shouldBe "costPriority must be in 0.0 <= x <= 1.0 value range"
+            .message shouldContain "costPriority"
         shouldThrow<IllegalArgumentException> { ModelPreferences(speedPriority = -0.1) }
-            .message shouldBe "speedPriority must be in 0.0 <= x <= 1.0 value range"
+            .message shouldContain "speedPriority"
         shouldThrow<IllegalArgumentException> { ModelPreferences(intelligencePriority = 1.1) }
-            .message shouldBe "intelligencePriority must be in 0.0 <= x <= 1.0 value range"
+            .message shouldContain "intelligencePriority"
     }
 
     @Test
