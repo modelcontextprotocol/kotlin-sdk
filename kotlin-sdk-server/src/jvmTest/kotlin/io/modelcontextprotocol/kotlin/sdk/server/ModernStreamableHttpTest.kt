@@ -3,6 +3,8 @@ package io.modelcontextprotocol.kotlin.sdk.server
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpPlainText
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -13,6 +15,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -157,6 +160,61 @@ class ModernStreamableHttpTest {
 
         response.status shouldBe HttpStatusCode.BadRequest
         response.errorCode() shouldBe RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY
+    }
+
+    @Test
+    fun `a request-scoped POST not accepting json and event-stream answers 406`() = testApplication {
+        serve()
+
+        val response = post(request(id = 1, method = "tools/list"), method = "tools/list") {
+            headers.remove(HttpHeaders.Accept)
+            header(HttpHeaders.Accept, ContentType.Text.Plain.toString())
+        }
+
+        response.status shouldBe HttpStatusCode.NotAcceptable
+        response.errorCode() shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+    }
+
+    @Test
+    fun `a request-scoped POST with a non-json content type answers 415`() = testApplication {
+        serve()
+
+        val response = post(request(id = 1, method = "tools/list"), method = "tools/list") {
+            contentType(ContentType.Text.Plain)
+        }
+
+        response.status shouldBe HttpStatusCode.UnsupportedMediaType
+        response.errorCode() shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+    }
+
+    @Test
+    fun `a request-scoped POST with a malformed content type answers 415`() = testApplication {
+        serve()
+
+        // A Ktor client cannot emit this request: its default transformers parse Content-Type
+        // before sending whatever the body is. The malformed header is delivered by a client with
+        // transforms disabled, the body riding as pre-encoded bytes untouched by plugins;
+        // HttpPlainText is installed for the response read alone — on requests it only touches
+        // String bodies, and this POST carries an OutgoingContent.
+        val body = request(id = 1, method = "tools/list")
+        val rawClient = createClient {
+            useDefaultTransformers = false
+            install(HttpPlainText)
+        }
+        val response = rawClient.post("/mcp") {
+            modernHeaders(method = "tools/list", name = null)
+            headers.remove(HttpHeaders.ContentType)
+            header(HttpHeaders.ContentType, "not-a-media-type")
+            setBody(
+                object : OutgoingContent.ByteArrayContent() {
+                    override fun bytes(): ByteArray = body.toByteArray()
+                },
+            )
+        }
+
+        response.status shouldBe HttpStatusCode.UnsupportedMediaType
+        McpJson.decodeFromString<JSONRPCError>(response.body<String>())
+            .error.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
     }
 
     @Test
