@@ -3,7 +3,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.modelcontextprotocol/kotlin-sdk.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/io.modelcontextprotocol/kotlin-sdk)
 [![Build](https://github.com/modelcontextprotocol/kotlin-sdk/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/modelcontextprotocol/kotlin-sdk/actions/workflows/build.yml)
 
-[![Kotlin](https://img.shields.io/badge/kotlin-2.2+-blueviolet.svg?logo=kotlin)](http://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.3+-blueviolet.svg?logo=kotlin)](http://kotlinlang.org)
 [![Kotlin Multiplatform](https://img.shields.io/badge/Platforms-%20JVM%20%7C%20Wasm%2FJS%20%7C%20Native%20-blueviolet?logo=kotlin)](https://kotlinlang.org/docs/multiplatform.html)
 [![JVM](https://img.shields.io/badge/JVM-11+-red.svg?logo=jvm)](http://java.com)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -498,8 +498,8 @@ val server = Server(
 
 val session = server.createSession(
     StdioServerTransport(
-        inputStream = System.`in`.asSource().buffered(),
-        outputStream = System.out.asSink().buffered()
+        input = System.`in`.asSource().buffered(),
+        output = System.out.asSink().buffered()
     )
 )
 
@@ -561,8 +561,8 @@ val server = Server(
 
 val session = server.createSession(
     StdioServerTransport(
-        inputStream = System.`in`.asSource().buffered(),
-        outputStream = System.out.asSink().buffered()
+        input = System.`in`.asSource().buffered(),
+        output = System.out.asSink().buffered()
     )
 )
 
@@ -620,8 +620,8 @@ val server = Server(
 
 val session = server.createSession(
     StdioServerTransport(
-        inputStream = System.`in`.asSource().buffered(),
-        outputStream = System.out.asSink().buffered()
+        input = System.`in`.asSource().buffered(),
+        output = System.out.asSink().buffered()
     )
 )
 
@@ -713,7 +713,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.putJsonObject
 
 fun main() {
 -->
@@ -723,7 +722,7 @@ val client = Client(
     clientInfo = Implementation("demo-client", "1.0.0"),
     options = ClientOptions(
         capabilities = ClientCapabilities(
-            sampling = buildJsonObject { putJsonObject("tools") { } }, // drop tools if you don't support tool use
+            sampling = ClientCapabilities.Sampling(tools = buildJsonObject { }), // drop tools if you don't support tool use
         ),
     ),
 )
@@ -865,6 +864,11 @@ install(CORS) {
 
 ### SSE Transport
 
+> [!WARNING]
+> The SSE transport is [deprecated](https://modelcontextprotocol.io/specification/2026-07-28/deprecated) in the MCP
+> specification and will be removed in a future release.
+> Use the [Streamable HTTP transport](#streamable-http-transport) instead.
+
 Server-Sent Events remain available for backwards compatibility with older MCP clients. Two Ktor helpers are provided:
 
 - **`Application.mcp { }`** — installs SSE and `ContentNegotiation` with `McpJson` automatically, then registers MCP
@@ -912,8 +916,6 @@ embeddedServer(CIO, port = 3000) {
 }
 -->
 <!--- KNIT example-server-routes-03.kt -->
-
-Prefer Streamable HTTP for new projects.
 
 ### WebSocket Transport
 

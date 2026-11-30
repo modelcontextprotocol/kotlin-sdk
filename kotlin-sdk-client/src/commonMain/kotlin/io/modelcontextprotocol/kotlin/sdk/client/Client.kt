@@ -222,6 +222,12 @@ public open class Client(private val clientInfo: Implementation, options: Client
             serverVersion = result.serverInfo
             serverInstructions = result.instructions
 
+            // Streamable HTTP MUST send MCP-Protocol-Version on requests after initialize.
+            // The transport only adds the header when protocolVersion is set; copy the negotiated value.
+            if (transport is StreamableHttpClientTransport) {
+                transport.protocolVersion = result.protocolVersion
+            }
+
             notification(InitializedNotification())
             enableConcurrentDispatch()
         } catch (error: Throwable) {
@@ -517,8 +523,9 @@ public open class Client(private val clientInfo: Implementation, options: Client
      *             - Name: alphanumeric start/end, may contain hyphens, underscores, dots, alphanumerics
      *             - Reserved prefixes starting with "mcp" or "modelcontextprotocol" are forbidden
      * @param options Optional request options.
-     * @return The result of the tool call, or `null` if none.
+     * @return The tool result. Tool execution errors are reported in it via [CallToolResult.isError].
      * @throws IllegalStateException If the server does not support tools.
+     * @throws McpException If the request fails, e.g. with `INVALID_PARAMS` when the tool is unknown.
      */
     public suspend fun callTool(
         name: String,
@@ -529,13 +536,13 @@ public open class Client(private val clientInfo: Implementation, options: Client
         validateMetaKeys(meta.keys)
 
         val jsonArguments = arguments.toJson()
-        val jsonMeta = meta.toJson()
+        val requestMeta = meta.takeIf { it.isNotEmpty() }?.let { RequestMeta(JsonObject(it.toJson())) }
 
         val request = CallToolRequest(
             CallToolRequestParams(
                 name = name,
                 arguments = JsonObject(jsonArguments),
-                meta = RequestMeta(JsonObject(jsonMeta)),
+                meta = requestMeta,
             ),
         )
         return callTool(request, options)
@@ -546,8 +553,9 @@ public open class Client(private val clientInfo: Implementation, options: Client
      *
      * @param request The request object containing the tool name and arguments.
      * @param options Optional request options.
-     * @return The result of the tool call, or `null` if none.
+     * @return The tool result. Tool execution errors are reported in it via [CallToolResult.isError].
      * @throws IllegalStateException If the server does not support tools.
+     * @throws McpException If the request fails, e.g. with `INVALID_PARAMS` when the tool is unknown.
      */
     public suspend fun callTool(request: CallToolRequest, options: RequestOptions? = null): CallToolResult =
         request(request, options)

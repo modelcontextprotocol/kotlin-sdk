@@ -3,6 +3,7 @@ package io.modelcontextprotocol.kotlin.sdk.shared
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotification
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.CustomResult
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCEmptyMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
@@ -42,6 +43,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -614,8 +616,9 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 handler(request, extra)
             } catch (e: CancellationException) {
                 // Intentional exception to the always-rethrow-CE convention, only at this boundary.
-                if (handlerJob == null) throw e // serial phase: inline dispatch is not response-suppressed
-                if (handlerJob.isCancelled) throw e // genuine peer or close cancel: suppress the response
+                // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
+                if (handlerJob == null) currentCoroutineContext().ensureActive()
+                if (handlerJob?.isCancelled == true) throw e // genuine peer or close cancel: suppress the response
                 // CE escaped a live handler job (e.g. a leaked inner withTimeout). Answer
                 // INTERNAL_ERROR so the peer does not hang until its own timeout.
                 respondWithError(capturedTransport, request, e)
@@ -636,17 +639,16 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             }
             try {
                 capturedTransport.send(JSONRPCResponse(id = request.id, result = result ?: EmptyResult()))
-            } catch (e: CancellationException) {
-                if (handlerJob == null || handlerJob.isCancelled) throw e
-                // Like a leaked handler CE above, a send-local cancellation must still answer the peer.
-                onError(e)
-                respondWithError(capturedTransport, request, e)
             } catch (cause: Throwable) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    sendErrorResponse(capturedTransport, request, cause)
+                } catch (fallbackFailure: Throwable) {
+                    currentCoroutineContext().ensureActive()
+                    cause.addSuppressed(fallbackFailure)
+                }
                 logger.error(cause) { "Error sending response for request: ${request.method} (id: ${request.id})" }
                 onError(cause)
-                if (handlerJob?.isCancelled != true) {
-                    respondWithError(capturedTransport, request, cause)
-                }
             }
         }
     }
@@ -667,12 +669,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     private suspend fun respondWithError(transport: Transport, request: JSONRPCRequest, cause: Throwable) {
         logger.error(cause) { "Error handling request: ${request.method} (id: ${request.id})" }
         try {
-            val rpcError = if (cause is McpException) {
-                RPCError(code = cause.code, message = cause.message.orEmpty(), data = cause.data)
-            } else {
-                RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
-            }
-            transport.send(JSONRPCError(id = request.id, error = rpcError))
+            sendErrorResponse(transport, request, cause)
         } catch (e: CancellationException) {
             throw e
         } catch (sendError: Throwable) {
@@ -681,6 +678,15 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             }
             onError(sendError)
         }
+    }
+
+    private suspend fun sendErrorResponse(transport: Transport, request: JSONRPCRequest, cause: Throwable) {
+        val rpcError = if (cause is McpException) {
+            RPCError(code = cause.code, message = cause.message.orEmpty(), data = cause.data)
+        } else {
+            RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
+        }
+        transport.send(JSONRPCError(id = request.id, error = rpcError))
     }
 
     private fun onProgress(notification: ProgressNotification) {
@@ -823,8 +829,14 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 }
 
                 try {
+                    val value = response!!.result
+                    if (value is CustomResult) {
+                        throw SerializationException(
+                            "Cannot determine RequestResult type from JSON: ${value.json.keys}",
+                        )
+                    }
                     @Suppress("UNCHECKED_CAST")
-                    result.complete(response!!.result as T)
+                    result.complete(value as T)
                 } catch (e: Throwable) {
                     result.completeExceptionally(e)
                 }
@@ -852,7 +864,9 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                         reason = reason.message ?: "Unknown",
                     ),
                 )
-                transport.send(notification.toJSON(), options)
+                // relatedRequestId only: given a resumption token, a transport resumes a stream instead of sending.
+                val sendOptions = options?.relatedRequestId?.let { TransportSendOptions(relatedRequestId = it) }
+                transport.send(notification.toJSON(), sendOptions)
             }
 
             result.completeExceptionally(reason)

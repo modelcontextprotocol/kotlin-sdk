@@ -108,7 +108,7 @@ class ClientSendErrorRegressionTest {
     }
 
     @Test
-    fun `failed handler response and failed fallback each reach the error callback once`() = runTest {
+    fun `failed fallback is attached to the single reported response failure`() = runTest {
         val transport = FailingSendTransport(failures = 2)
         val protocol = TestProtocol()
         protocol.fallbackRequestHandler = { _, _ -> EmptyResult() }
@@ -117,7 +117,8 @@ class ClientSendErrorRegressionTest {
             transport.deliver(JSONRPCRequest(RequestId.NumberId(1), "test/successful-handler"))
 
             transport.sendAttempts shouldBe 2
-            protocol.errors shouldBe listOf(transport.failure, transport.retryFailure)
+            protocol.errors shouldBe listOf(transport.failure)
+            transport.failure.suppressedExceptions shouldBe listOf(transport.retryFailure)
             transport.deliveredMessages shouldBe emptyList()
         } finally {
             protocol.close()
@@ -173,9 +174,24 @@ class ClientSendErrorRegressionTest {
     fun `connection close during response send suppresses the fallback and error callback`() =
         cancelledResponseSendGetsNoReply(closeConnection = true)
 
+    @Test
+    fun `send failure after peer cancellation stays silent`() = cancelledResponseSendGetsNoReply(
+        closeConnection = false,
+        beforeSend = {
+            try {
+                awaitCancellation()
+            } finally {
+                throw IllegalStateException("Transport closed")
+            }
+        },
+    )
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun cancelledResponseSendGetsNoReply(closeConnection: Boolean): TestResult = runTest {
-        val transport = FailingSendTransport(failures = 0, beforeSend = { awaitCancellation() })
+    private fun cancelledResponseSendGetsNoReply(
+        closeConnection: Boolean,
+        beforeSend: suspend (JSONRPCMessage) -> Unit = { awaitCancellation() },
+    ): TestResult = runTest {
+        val transport = FailingSendTransport(failures = 0, beforeSend = beforeSend)
         val protocol = TestProtocol(ProtocolOptions(handlerCoroutineContext = StandardTestDispatcher(testScheduler)))
         protocol.connect(transport)
         protocol.enableConcurrency()
@@ -200,19 +216,20 @@ class ClientSendErrorRegressionTest {
     }
 
     @Test
-    fun `serial response send cancellation propagates without a fallback or error callback`() = runTest {
+    fun `serial response send leaking cancellation reports once and answers the peer`() = runTest {
         val failure = CancellationException("Send cancelled during initialization")
-        val transport = FailingSendTransport(failures = 0, beforeSend = { throw failure })
+        val transport = FailingSendTransport(failures = 0, beforeSend = { if (it is JSONRPCResponse) throw failure })
         val protocol = TestProtocol()
         protocol.connect(transport)
         try {
-            shouldThrow<CancellationException> {
-                transport.deliver(JSONRPCRequest(RequestId.NumberId(1), "ping"))
-            }.message shouldBe failure.message
+            val id = RequestId.NumberId(1)
+            transport.deliver(JSONRPCRequest(id, "ping"))
 
-            transport.sendAttempts shouldBe 1
-            transport.deliveredMessages shouldBe emptyList()
-            protocol.errors shouldBe emptyList()
+            transport.sendAttempts shouldBe 2
+            val reply = transport.deliveredMessages.single().shouldBeInstanceOf<JSONRPCError>()
+            reply.id shouldBe id
+            reply.error.code shouldBe RPCError.ErrorCode.INTERNAL_ERROR
+            protocol.errors.single() shouldBeSameInstanceAs failure
         } finally {
             protocol.close()
         }
