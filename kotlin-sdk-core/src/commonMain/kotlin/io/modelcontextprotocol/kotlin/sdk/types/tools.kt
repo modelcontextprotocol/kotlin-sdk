@@ -6,6 +6,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -87,6 +88,9 @@ public data class Tool(
  * @property properties Optional map of property names to their schema definitions.
  * @property required Optional list of property names that are required.
  * @property defs Optional schema definitions available to references in [properties]. Serialized as `$defs`.
+ * @property additionalProperties Optional JSON Schema `additionalProperties` keyword: `false` declares that
+ *   arguments not listed in [properties] are not accepted, or a schema that every other argument must match.
+ *   Omitted when `null`.
  */
 @Serializable
 public data class ToolSchema(
@@ -96,6 +100,7 @@ public data class ToolSchema(
     val required: List<String>? = null,
     @SerialName("\$defs")
     val defs: JsonObject? = null,
+    val additionalProperties: JsonElement? = null,
 ) {
     /** Always `"object"` for tool schemas. */
     @OptIn(ExperimentalSerializationApi::class)
