@@ -957,6 +957,7 @@ See the [samples overview](./samples/README.md) for a comparison table and detai
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/modelcontextprotocol/kotlin-sdk)
 
 - [API Reference](https://kotlin.sdk.modelcontextprotocol.io/)
+- [Roadmap](ROADMAP.md)
 - [Model Context Protocol documentation](https://modelcontextprotocol.io)
 - [MCP specification](https://modelcontextprotocol.io/specification/latest)
 
