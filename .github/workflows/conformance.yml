@@ -132,6 +132,40 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
+  modern:
+    runs-on: ubuntu-latest
+    name: "Conformance 2026-07-28: ${{ matrix.suite }}"
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - server-modern
+          - client-modern
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Run conformance tests
+        run: ./conformance-test/run-conformance.sh ${{ matrix.suite }}
+
   auth-scenarios:
     runs-on: ubuntu-latest
     name: "Conformance Auth Scenario: ${{ matrix.scenario }}"

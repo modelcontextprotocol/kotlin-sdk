@@ -4,6 +4,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
@@ -14,6 +15,9 @@ fun main() {
         mcpStreamableHttp(
             eventStore = InMemoryEventStore(),
         ) {
+            createConformanceServer()
+        }
+        mcpStatelessStreamableHttp(path = "/stateless/mcp") {
             createConformanceServer()
         }
     }.start(wait = true)
