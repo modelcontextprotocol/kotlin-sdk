@@ -112,6 +112,7 @@ open class io.modelcontextprotocol.kotlin.sdk.client/Client : io.modelcontextpro
     open fun assertCapabilityForMethod(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertCapabilityForMethod|assertCapabilityForMethod(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     open fun assertNotificationCapability(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertNotificationCapability|assertNotificationCapability(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     open fun assertRequestHandlerCapability(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertRequestHandlerCapability|assertRequestHandlerCapability(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
+    open fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/Client.toString|toString(){}[0]
     open suspend fun connect(io.modelcontextprotocol.kotlin.sdk.shared/Transport) // io.modelcontextprotocol.kotlin.sdk.client/Client.connect|connect(io.modelcontextprotocol.kotlin.sdk.shared.Transport){}[0]
 }
 

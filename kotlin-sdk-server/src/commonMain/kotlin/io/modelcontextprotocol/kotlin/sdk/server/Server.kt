@@ -191,6 +191,12 @@ public open class Server(
     public val resourceTemplates: List<ResourceTemplate>
         get() = resourceTemplateRegistry.values.values.map { it.resourceTemplate }
 
+    /** Returns the runtime class name, the server implementation as `name@version`, and the number of sessions. */
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "Server"
+        return "$name(serverInfo=${serverInfo.name}@${serverInfo.version}, sessions=${sessions.size})"
+    }
+
     init {
         block(this)
     }

@@ -721,6 +721,7 @@ abstract class io.modelcontextprotocol.kotlin.sdk.shared/Protocol { // io.modelc
     open fun onClose() // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.onClose|onClose(){}[0]
     open fun onError(kotlin/Throwable) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.onError|onError(kotlin.Throwable){}[0]
     open fun onInitializedNotification() // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.onInitializedNotification|onInitializedNotification(){}[0]
+    open fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.toString|toString(){}[0]
     open suspend fun connect(io.modelcontextprotocol.kotlin.sdk.shared/Transport) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.connect|connect(io.modelcontextprotocol.kotlin.sdk.shared.Transport){}[0]
 }
 

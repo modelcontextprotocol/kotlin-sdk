@@ -87,6 +87,17 @@ public open class ServerSession(
     public val clientVersion: Implementation? get() = _clientVersion.value
 
     /**
+     * Returns the runtime class name, the [sessionId], the server and client implementations as
+     * `name@version` (the client is `null` before initialization), and whether a transport is connected.
+     */
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "ServerSession"
+        val client = clientVersion?.let { "${it.name}@${it.version}" }
+        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.name}@${serverInfo.version}, " +
+            "clientInfo=$client, connected=${transport != null})"
+    }
+
+    /**
      * The capabilities supported by the server, related to the session.
      */
     private val serverCapabilities = options.capabilities
