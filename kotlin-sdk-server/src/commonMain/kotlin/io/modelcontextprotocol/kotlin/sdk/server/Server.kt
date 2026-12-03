@@ -1,6 +1,8 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.nameAndVersion
 import io.modelcontextprotocol.kotlin.sdk.server.utils.warnIfInvalidToolName
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
@@ -192,9 +194,10 @@ public open class Server(
         get() = resourceTemplateRegistry.values.values.map { it.resourceTemplate }
 
     /** Returns the runtime class name, the server implementation as `name@version`, and the number of sessions. */
+    @OptIn(InternalMcpApi::class)
     override fun toString(): String {
         val name = this::class.simpleName ?: "Server"
-        return "$name(serverInfo=${serverInfo.name}@${serverInfo.version}, sessions=${sessions.size})"
+        return "$name(serverInfo=${serverInfo.nameAndVersion()}, sessions=${sessions.size})"
     }
 
     init {

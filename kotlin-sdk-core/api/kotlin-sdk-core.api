@@ -8,6 +8,10 @@ public final class io/modelcontextprotocol/kotlin/sdk/LibVersionKt {
 	public static final field LIB_VERSION Ljava/lang/String;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/internal/ImplementationKt {
+	public static final fun nameAndVersion (Lio/modelcontextprotocol/kotlin/sdk/types/Implementation;)Ljava/lang/String;
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/internal/Utils_jvmKt {
 	public static final fun getIODispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 }

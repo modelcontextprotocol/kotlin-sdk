@@ -2,6 +2,8 @@ package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.nameAndVersion
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
@@ -170,10 +172,10 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * Returns the runtime class name, the client and server implementations as `name@version`
      * (the server is `null` before initialization), and whether a transport is connected.
      */
+    @OptIn(InternalMcpApi::class)
     override fun toString(): String {
         val name = this::class.simpleName ?: "Client"
-        val server = serverVersion?.let { "${it.name}@${it.version}" }
-        return "$name(clientInfo=${clientInfo.name}@${clientInfo.version}, serverInfo=$server, " +
+        return "$name(clientInfo=${clientInfo.nameAndVersion()}, serverInfo=${serverVersion?.nameAndVersion()}, " +
             "connected=${transport != null})"
     }
 
