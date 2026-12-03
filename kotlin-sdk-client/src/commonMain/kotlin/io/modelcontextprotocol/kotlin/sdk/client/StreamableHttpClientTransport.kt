@@ -23,6 +23,8 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.charsets.TooLongLineException
 import io.ktor.utils.io.readUTF8Line
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
@@ -31,9 +33,15 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_METHOD_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_NAME_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_PROTOCOL_VERSION_HEADER
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.NAME_BEARING_METHODS
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
+import io.modelcontextprotocol.kotlin.sdk.types.encodeMcpHeaderValue
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
@@ -51,23 +59,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val MCP_SESSION_ID_HEADER = "mcp-session-id"
-private const val MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version"
 private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
-private const val MCP_METHOD_HEADER = "Mcp-Method"
-private const val MCP_NAME_HEADER = "Mcp-Name"
-private const val MCP_BASE64_PREFIX = "=?base64?"
-private const val MCP_BASE64_SUFFIX = "?="
 
 /**
  * Default maximum size, in characters, of a single inline SSE event assembled from a POST response.
@@ -100,6 +102,8 @@ private sealed interface ConnectResult {
  * `Last-Event-ID` header, and explicit session termination.
  *
  * A session the server has terminated answers `404`, reported through [onError] as a [StreamableHttpError].
+ * Any other `4xx` whose body is a JSON-RPC error answering the request fails that request with the
+ * error's code, message and data.
  * The transport does not start a new session; connect the client again with a new transport.
  *
  * @param client Ktor HTTP client used for all requests
@@ -110,6 +114,7 @@ private sealed interface ConnectResult {
  *      with [io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException]. Defaults to 16 MiB.
  * @param requestBuilder builder applied to every outgoing HTTP request, e.g. for adding auth headers
  */
+@OptIn(InternalMcpApi::class)
 public class StreamableHttpClientTransport(
     private val client: HttpClient,
     private val url: String,
@@ -214,7 +219,12 @@ public class StreamableHttpClientTransport(
         }
 
         if (!response.status.isSuccess()) {
-            val error = StreamableHttpError(response.status.value, response.bodyAsText())
+            val body = response.bodyAsText()
+            rejectionAnswering(message, response.status, body)?.let {
+                _onMessage(it)
+                return
+            }
+            val error = StreamableHttpError(response.status.value, body)
             _onError(error)
             throw error
         }
@@ -252,6 +262,22 @@ public class StreamableHttpClientTransport(
                 throw error
             }
         }
+    }
+
+    /**
+     * The JSON-RPC error a `4xx` body carries in answer to [message], or `null` when the body is
+     * anything else. An error with a `null` id names no request, and a `404` on a session means the
+     * session is gone, so both stay HTTP failures.
+     */
+    private fun rejectionAnswering(message: JSONRPCMessage, status: HttpStatusCode, body: String): JSONRPCError? {
+        if (message !is JSONRPCRequest || status.value !in 400..499) return null
+        if (status == HttpStatusCode.NotFound && sessionId != null) return null
+        val error = try {
+            McpJson.decodeFromString<JSONRPCMessage>(body) as? JSONRPCError
+        } catch (_: SerializationException) {
+            null
+        }
+        return error?.takeIf { it.id == message.id }
     }
 
     /**
@@ -461,38 +487,34 @@ public class StreamableHttpClientTransport(
         }
     }
 
+    /**
+     * Restates a request's method and named subject as headers, so an intermediary can route on them
+     * without parsing the body.
+     *
+     * Requests only: the revision leaves header requirements for posted notifications undefined, and
+     * a receiver cross-checking them against a notification would be checking a rule nobody wrote.
+     * The subject is selected by method rather than by whichever of `name` or `uri` happens to be
+     * present, so both ends compare the same field by construction.
+     *
+     * Modern-era requests only, recognized by [PROTOCOL_VERSION_META_KEY] in `_meta`: no earlier
+     * revision checks these headers against the body.
+     */
+    @OptIn(ExperimentalMcpApi::class)
     private fun applyStandardPostHeaders(builder: HttpRequestBuilder, message: JSONRPCMessage) {
-        val request = message as? JSONRPCRequest ?: return
+        if (message !is JSONRPCRequest) return
+        val params = message.params as? JsonObject ?: return
+        if ((params["_meta"] as? JsonObject)?.containsKey(PROTOCOL_VERSION_META_KEY) != true) return
 
         builder.headers {
-            append(MCP_METHOD_HEADER, request.method)
-            request.mcpNameHeaderSource()?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
-        }
-    }
+            append(MCP_METHOD_HEADER, message.method)
 
-    /** SEP-2243 defines the `Mcp-Name` source per method; other methods carry no `Mcp-Name`. */
-    private fun JSONRPCRequest.mcpNameHeaderSource(): String? {
-        val params = params as? JsonObject ?: return null
-        return when (method) {
-            Method.Defined.ToolsCall.value, Method.Defined.PromptsGet.value -> params.stringValue("name")
-            Method.Defined.ResourcesRead.value -> params.stringValue("uri")
-            else -> null
+            val nameKey = NAME_BEARING_METHODS[message.method] ?: return@headers
+            params.stringValue(nameKey)?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
         }
     }
 
     private fun JsonObject.stringValue(key: String): String? =
         (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-    @OptIn(ExperimentalEncodingApi::class)
-    private fun String.encodeMcpHeaderValue(): String {
-        val containsUnsafeCharacters = any { it != '\t' && it.code !in 0x20..0x7e }
-        val hasEdgeWhitespace = firstOrNull()?.isWhitespace() == true || lastOrNull()?.isWhitespace() == true
-        val matchesBase64Sentinel = startsWith(MCP_BASE64_PREFIX) && endsWith(MCP_BASE64_SUFFIX)
-
-        if (!containsUnsafeCharacters && !hasEdgeWhitespace && !matchesBase64Sentinel) return this
-
-        return "$MCP_BASE64_PREFIX${Base64.Default.encode(encodeToByteArray())}$MCP_BASE64_SUFFIX"
-    }
 
     /** Re-addresses a replayed response or error to the request that resumed the stream. */
     private fun JSONRPCMessage.withReplayId(replayMessageId: RequestId?): JSONRPCMessage = when {
