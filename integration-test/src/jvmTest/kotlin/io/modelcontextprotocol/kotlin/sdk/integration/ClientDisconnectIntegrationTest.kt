@@ -63,7 +63,10 @@ class ClientDisconnectIntegrationTest {
             routing { mcp { server } }
         }) { port ->
             val sessionId = connect(port, LEGACY_SSE_REQUEST).use { socket ->
-                socket.readLineMatching { "sessionId=" in it }.substringAfter("sessionId=")
+                val id = socket.readLineMatching { "sessionId=" in it }.substringAfter("sessionId=")
+                // Without this, the empty check below could pass before the session is even registered.
+                eventually(10.seconds) { server.sessions shouldHaveSize 1 }
+                id
             }
 
             eventually(10.seconds) { server.sessions.shouldBeEmpty() }
