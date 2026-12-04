@@ -1,6 +1,8 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.nameAndVersion
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.BaseRequestParams
@@ -107,6 +109,17 @@ public open class ServerSession(
      * [ServerOptions.sendServerInfo] turns it off. Handshake-era results are untouched either way.
      */
     final override val outboundServerInfo: Implementation? get() = serverInfo.takeIf { sendServerInfo }
+
+    /**
+     * Returns the runtime class name, the [sessionId], the server and client implementations as
+     * `name@version` (the client is `null` before initialization), and whether a transport is connected.
+     */
+    @OptIn(InternalMcpApi::class)
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "ServerSession"
+        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.nameAndVersion()}, " +
+            "clientInfo=${clientVersion?.nameAndVersion()}, connected=${transport != null})"
+    }
 
     /**
      * The capabilities supported by the server, related to the session.

@@ -2,6 +2,8 @@ package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.nameAndVersion
 import io.modelcontextprotocol.kotlin.sdk.shared.DEFAULT_REQUEST_TIMEOUT
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
@@ -271,6 +273,17 @@ public open class Client(private val clientInfo: Implementation, options: Client
         val supplied = (params["_meta"] as? JsonObject).orEmpty()
         val meta = JsonObject(McpJson.encodeToJsonElement(envelope(version)).jsonObject + supplied)
         return request.copy(params = JsonObject(params + ("_meta" to meta)))
+    }
+
+    /**
+     * Returns the runtime class name, the client and server implementations as `name@version`
+     * (the server is `null` before initialization), and whether a transport is connected.
+     */
+    @OptIn(InternalMcpApi::class)
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "Client"
+        return "$name(clientInfo=${clientInfo.nameAndVersion()}, serverInfo=${serverVersion?.nameAndVersion()}, " +
+            "connected=${transport != null})"
     }
 
     init {

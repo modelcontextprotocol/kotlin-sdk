@@ -330,4 +330,15 @@ class ProtocolTest {
 
         inFlight.await()
     }
+
+    @Test
+    fun `toString should show class name and connection state`() = runTest {
+        TestProtocol().toString() shouldBe "TestProtocol(connected=false)"
+
+        val (protocol, _) = connectedProtocol()
+        protocol.toString() shouldBe "TestProtocol(connected=true)"
+
+        protocol.close()
+        protocol.toString() shouldBe "TestProtocol(connected=false)"
+    }
 }

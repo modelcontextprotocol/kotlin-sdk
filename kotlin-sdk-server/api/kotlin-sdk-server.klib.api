@@ -249,6 +249,7 @@ open class io.modelcontextprotocol.kotlin.sdk.server/Server { // io.modelcontext
     final suspend fun sendResourceListChanged(kotlin/String) // io.modelcontextprotocol.kotlin.sdk.server/Server.sendResourceListChanged|sendResourceListChanged(kotlin.String){}[0]
     final suspend fun sendResourceUpdated(kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/ResourceUpdatedNotification) // io.modelcontextprotocol.kotlin.sdk.server/Server.sendResourceUpdated|sendResourceUpdated(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification){}[0]
     final suspend fun sendToolListChanged(kotlin/String) // io.modelcontextprotocol.kotlin.sdk.server/Server.sendToolListChanged|sendToolListChanged(kotlin.String){}[0]
+    open fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.server/Server.toString|toString(){}[0]
 }
 
 open class io.modelcontextprotocol.kotlin.sdk.server/ServerSession : io.modelcontextprotocol.kotlin.sdk.shared/Protocol { // io.modelcontextprotocol.kotlin.sdk.server/ServerSession|null[0]
@@ -295,6 +296,7 @@ open class io.modelcontextprotocol.kotlin.sdk.server/ServerSession : io.modelcon
     open fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.server/ServerSession.hashCode|hashCode(){}[0]
     open fun onClose() // io.modelcontextprotocol.kotlin.sdk.server/ServerSession.onClose|onClose(){}[0]
     open fun onInitializedNotification() // io.modelcontextprotocol.kotlin.sdk.server/ServerSession.onInitializedNotification|onInitializedNotification(){}[0]
+    open fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.server/ServerSession.toString|toString(){}[0]
 }
 
 final val io.modelcontextprotocol.kotlin.sdk.server/DnsRebindingProtection // io.modelcontextprotocol.kotlin.sdk.server/DnsRebindingProtection|{}DnsRebindingProtection[0]

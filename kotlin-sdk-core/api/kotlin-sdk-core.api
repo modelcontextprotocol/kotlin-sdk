@@ -8,6 +8,10 @@ public final class io/modelcontextprotocol/kotlin/sdk/LibVersionKt {
 	public static final field LIB_VERSION Ljava/lang/String;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/internal/ImplementationKt {
+	public static final fun nameAndVersion (Lio/modelcontextprotocol/kotlin/sdk/types/Implementation;)Ljava/lang/String;
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/internal/Utils_jvmKt {
 	public static final fun getIODispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 }
@@ -89,6 +93,7 @@ public abstract class io/modelcontextprotocol/kotlin/sdk/shared/Protocol {
 	public final fun setFallbackRequestHandler (Lkotlin/jvm/functions/Function3;)V
 	public final fun setNotificationHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function1;)V
 	public final fun setRequestHandlerInternal (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function3;)V
+	public fun toString ()Ljava/lang/String;
 	protected fun wrapRequestHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function3;)Lkotlin/jvm/functions/Function3;
 }
 
