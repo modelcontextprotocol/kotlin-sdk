@@ -17,6 +17,10 @@ internal fun selectScope(wwwAuthScope: String?, scopesSupported: List<String>?):
     return null
 }
 
+/** SEP-2350: a step-up keeps the scopes requested before. */
+internal fun unionScopes(previous: String?, challenged: String): String =
+    (previous.orEmpty().split(' ') + challenged.split(' ')).filter { it.isNotEmpty() }.distinct().joinToString(" ")
+
 /**
  * Detect 403 with error="insufficient_scope" and extract the new scope.
  * Returns the scope string if step-up is needed, null otherwise.
