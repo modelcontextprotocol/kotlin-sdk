@@ -65,7 +65,7 @@ internal suspend fun followAuthorizationRedirect(
         }
 
         val uri = URI(location)
-        val queryParams = uri.query?.split("&")?.mapNotNull {
+        val queryParams = uri.rawQuery?.split("&")?.mapNotNull {
             val parts = it.split("=", limit = 2)
             if (parts.size == 2) parts[0] to java.net.URLDecoder.decode(parts[1], Charsets.UTF_8) else null
         }?.toMap() ?: emptyMap()

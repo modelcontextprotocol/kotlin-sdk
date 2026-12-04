@@ -53,6 +53,8 @@ internal suspend fun runAuthClient(serverUrl: String) {
         if ((needsAuth || needsStepUp) && authAttempts < 3) {
             authAttempts++
 
+            // Otherwise the interceptor sends the rejected token to the authorization server.
+            if (needsAuth) accessToken = null
             val discovery = cachedDiscovery.takeUnless { needsAuth }
                 ?: discoverOAuthMetadata(httpClient, serverUrl, extractParam(wwwAuth, "resource_metadata"))
             cachedDiscovery = discovery
