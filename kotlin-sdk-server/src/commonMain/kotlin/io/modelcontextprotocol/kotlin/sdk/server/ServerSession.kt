@@ -427,6 +427,11 @@ public open class ServerSession(
 
     override fun hashCode(): Int = sessionId.hashCode()
 
+    /** Returns the session id, the server name and version, and whether a transport is connected. */
+    override fun toString(): String =
+        "${this::class.simpleName ?: "ServerSession"}(sessionId=$sessionId, name=${serverInfo.name}, " +
+            "version=${serverInfo.version}, connected=${transport != null})"
+
     // Start the ClientConnection redirection section
 
     /**

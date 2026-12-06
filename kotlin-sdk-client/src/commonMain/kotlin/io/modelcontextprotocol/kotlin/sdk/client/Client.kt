@@ -257,6 +257,11 @@ public open class Client(private val clientInfo: Implementation, options: Client
 
     final override val negotiatedProtocolVersion: String? get() = _protocolVersion.value
 
+    /** Returns the client name, version and whether a transport is connected. */
+    override fun toString(): String =
+        "${this::class.simpleName ?: "Client"}(name=${clientInfo.name}, version=${clientInfo.version}, " +
+            "connected=${transport != null})"
+
     /**
      * Attaches this client's protocol envelope to every request sent on a request-scoped connection.
      *

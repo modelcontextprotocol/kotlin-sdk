@@ -204,6 +204,11 @@ public open class Server(
     public val sessions: Map<ServerSessionKey, ServerSession>
         get() = sessionRegistry.sessions
 
+    /** Returns the server name and version and the number of registered sessions. */
+    override fun toString(): String =
+        "${this::class.simpleName ?: "Server"}(name=${serverInfo.name}, version=${serverInfo.version}, " +
+            "sessions=${sessions.size})"
+
     /**
      * Provides a snapshot of all tools currently registered in the server
      */
