@@ -7,12 +7,12 @@ import kotlin.test.Test
 class ProtocolToStringTest {
 
     @Test
-    fun `toString reports a protocol that has no transport as not connected`() {
+    fun `should report not connected when there is no transport`() {
         TestProtocol().toString() shouldBe "TestProtocol(connected=false)"
     }
 
     @Test
-    fun `toString reports a protocol with a transport as connected`() = runTest {
+    fun `should report connected after connecting a transport`() = runTest {
         val protocol = TestProtocol()
 
         protocol.connect(RecordingTransport())
@@ -21,7 +21,7 @@ class ProtocolToStringTest {
     }
 
     @Test
-    fun `toString reports a closed protocol as not connected`() = runTest {
+    fun `should report not connected after close`() = runTest {
         val protocol = TestProtocol()
         protocol.connect(RecordingTransport())
 

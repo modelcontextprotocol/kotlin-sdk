@@ -8,14 +8,14 @@ import kotlin.test.Test
 class ClientToStringTest {
 
     @Test
-    fun `toString shows the client name and version before connecting`() {
+    fun `should show name and version before connecting`() {
         val client = Client(Implementation("test-client", "1.0.0"))
 
         client.toString() shouldBe "Client(name=test-client, version=1.0.0, connected=false)"
     }
 
     @Test
-    fun `toString shows a connected client`() = runTest {
+    fun `should show connected after connecting`() = runTest {
         val client = Client(Implementation("test-client", "1.0.0"))
 
         client.connect(MockTransport())
@@ -24,7 +24,7 @@ class ClientToStringTest {
     }
 
     @Test
-    fun `toString uses the subclass name`() {
+    fun `should use the subclass name`() {
         class CustomClient : Client(Implementation("test-client", "1.0.0"))
 
         CustomClient().toString() shouldBe "CustomClient(name=test-client, version=1.0.0, connected=false)"

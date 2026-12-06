@@ -17,7 +17,7 @@ class ServerToStringTest {
     )
 
     @Test
-    fun `server toString shows its name, version and session count`() = runTest {
+    fun `should show server identity and session count`() = runTest {
         val server = newServer()
         server.toString() shouldBe "Server(name=test-server, version=1.0.0, sessions=0)"
 
@@ -27,7 +27,7 @@ class ServerToStringTest {
     }
 
     @Test
-    fun `session toString shows its id, server name, version and connection state`() = runTest {
+    fun `should show session identity and connection state`() = runTest {
         val session = newServer().createSession(NoOpTransport())
 
         session.toString() shouldBe
