@@ -36,7 +36,7 @@ standardized protocol interface.
     * [Resources](#resources)
     * [Tools](#tools)
       * [Tool results](#tool-results)
-        * [Error handling in tool handlers](#error-handling-in-tool-handlers)
+      * [Error handling in tool handlers](#error-handling-in-tool-handlers)
     * [Completion](#completion)
     * [Logging](#logging)
     * [Pagination](#pagination)
@@ -545,7 +545,7 @@ server.addTool(name = "read_config", description = "Return the current configura
 Use `BlobResourceContents(blob = ..., uri = ..., mimeType = ...)` instead of `TextResourceContents` for binary
 resources; `blob` is base64-encoded as well.
 
-###### Error handling in tool handlers
+##### Error handling in tool handlers
 
 MCP distinguishes two kinds of failures:
 
@@ -562,7 +562,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 fun main() {
     val server = Server(
@@ -575,8 +576,8 @@ fun main() {
 
 ```kotlin
 server.addTool(name = "divide", description = "Divide a by b") { request ->
-    val a = request.arguments?.get("a")?.jsonPrimitive?.content?.toDoubleOrNull()
-    val b = request.arguments?.get("b")?.jsonPrimitive?.content?.toDoubleOrNull()
+    val a = (request.arguments?.get("a") as? JsonPrimitive)?.doubleOrNull
+    val b = (request.arguments?.get("b") as? JsonPrimitive)?.doubleOrNull
 
     if (a == null || b == null || b == 0.0) {
         return@addTool CallToolResult(
@@ -594,11 +595,17 @@ server.addTool(name = "divide", description = "Divide a by b") { request ->
 
 <!--- KNIT example-server-tools-03.kt -->
 
-If a handler throws, the server does not fail the request. It catches the exception and replies with a result that has
-`isError = true` and the text `Error executing tool <name>: <exception message>`, and it logs the exception.
-Because the exception message reaches the client, don't let exceptions carry internal details you don't want to
-expose. `CancellationException` is rethrown, and `UrlElicitationRequiredException` is sent as a JSON-RPC error
-(`-32042`) rather than turned into an error result.
+If a handler throws an `Exception`, the server does not fail the request. It catches the exception and replies with a
+result that has `isError = true` and the text `Error executing tool <name>: <exception message>`, and it logs the
+exception. Because the exception message reaches the client, don't let exceptions carry internal details you don't
+want to expose.
+
+The server does not turn these into an error result:
+
+* `CancellationException` is rethrown.
+* `UrlElicitationRequiredException` is sent as a JSON-RPC error (`-32042`).
+* Under protocol version `2026-07-28`, an `McpException` with code `MISSING_REQUIRED_CLIENT_CAPABILITY` is sent as a
+  JSON-RPC error (`-32021`).
 
 #### Completion
 
