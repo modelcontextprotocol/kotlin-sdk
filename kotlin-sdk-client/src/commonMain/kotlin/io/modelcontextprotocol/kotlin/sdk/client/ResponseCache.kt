@@ -15,7 +15,6 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /** How a call should treat whatever the response cache already holds. */
-@ExperimentalMcpApi
 public enum class CacheMode {
     /** Serve a fresh entry when there is one, and store what the server answers otherwise. */
     Use,
@@ -37,7 +36,6 @@ public enum class CacheMode {
  * or a value unique to the connection that fetched it when that is empty. Entries are never
  * served across partitions, whatever their [CacheScope].
  */
-@ExperimentalMcpApi
 public data class CacheKey(val method: String, val paramsKey: String = "", val partition: String = "")
 
 /**
@@ -47,7 +45,6 @@ public data class CacheKey(val method: String, val paramsKey: String = "", val p
  * @property expiresAt the instant after which the result is stale
  * @property cacheScope whether shared caches may serve it to other principals
  */
-@ExperimentalMcpApi
 @OptIn(ExperimentalTime::class)
 public data class CacheEntry(val result: RequestResult, val expiresAt: Instant, val cacheScope: CacheScope)
 
@@ -58,7 +55,6 @@ public data class CacheEntry(val result: RequestResult, val expiresAt: Instant, 
  * is the single-instance default. Implementations are called from arbitrary coroutines and must be
  * safe to use concurrently.
  */
-@ExperimentalMcpApi
 public interface ResponseCacheStore {
     /** The entry filed under [key], whether or not it is still fresh, or `null` when there is none. */
     public suspend fun get(key: CacheKey): CacheEntry?

@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 
 /** Defines where a cached result may be reused. */
 @Serializable
-@ExperimentalMcpApi
 public enum class CacheScope {
     /** The result may only be reused within the same authorization context. */
     @SerialName("private")
