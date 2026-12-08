@@ -5822,8 +5822,10 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ToolResultContent : io.mode
 }
 
 final class io.modelcontextprotocol.kotlin.sdk.types/ToolSchema { // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema|null[0]
-    constructor <init>(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlinx.serialization.json/JsonObject? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.<init>|<init>(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?;kotlinx.serialization.json.JsonObject?){}[0]
+    constructor <init>(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlinx.serialization.json/JsonElement? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.<init>|<init>(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?;kotlinx.serialization.json.JsonObject?;kotlinx.serialization.json.JsonElement?){}[0]
 
+    final val additionalProperties // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.additionalProperties|{}additionalProperties[0]
+        final fun <get-additionalProperties>(): kotlinx.serialization.json/JsonElement? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.additionalProperties.<get-additionalProperties>|<get-additionalProperties>(){}[0]
     final val defs // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.defs|{}defs[0]
         final fun <get-defs>(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.defs.<get-defs>|<get-defs>(){}[0]
     final val properties // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.properties|{}properties[0]
@@ -5839,7 +5841,8 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ToolSchema { // io.modelcon
     final fun component2(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.component2|component2(){}[0]
     final fun component3(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.component3|component3(){}[0]
     final fun component4(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.component4|component4(){}[0]
-    final fun copy(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlinx.serialization.json/JsonObject? = ...): io.modelcontextprotocol.kotlin.sdk.types/ToolSchema // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.copy|copy(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?;kotlinx.serialization.json.JsonObject?){}[0]
+    final fun component5(): kotlinx.serialization.json/JsonElement? // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.component5|component5(){}[0]
+    final fun copy(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlinx.serialization.json/JsonElement? = ...): io.modelcontextprotocol.kotlin.sdk.types/ToolSchema // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.copy|copy(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?;kotlinx.serialization.json.JsonObject?;kotlinx.serialization.json.JsonElement?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ToolSchema.toString|toString(){}[0]
