@@ -33,7 +33,9 @@ import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
@@ -120,6 +122,8 @@ public open class ServerSession(
      * When null, all messages are sent (no filtering).
      */
     internal val currentLoggingLevel: AtomicRef<LoggingLevel?> = atomic(null)
+
+    internal val listenSubscriptions: AtomicRef<PersistentSet<ListenSubscription>> = atomic(persistentSetOf())
 
     init {
         // Core protocol handlers

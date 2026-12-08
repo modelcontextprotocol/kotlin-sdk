@@ -14,6 +14,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.CacheableResult
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CompleteRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CompleteResult
@@ -69,16 +70,23 @@ import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Request
 import io.modelcontextprotocol.kotlin.sdk.types.RequestEnvelope
+import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.Root
 import io.modelcontextprotocol.kotlin.sdk.types.RootsListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
+import io.modelcontextprotocol.kotlin.sdk.types.SUBSCRIPTION_ID_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequest
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.StringSchema
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequest
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.TitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.TitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
@@ -98,7 +106,10 @@ import kotlinx.collections.immutable.minus
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -106,6 +117,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlin.coroutines.CoroutineContext
@@ -254,6 +266,8 @@ public open class Client(private val clientInfo: Implementation, options: Client
     private val _protocolVersion: AtomicRef<String?> = atomic(null)
 
     private val _discovered: AtomicRef<DiscoverResult?> = atomic(null)
+
+    private val subscriptions = atomic(persistentMapOf<RequestId, ClientSubscription>())
 
     /**
      * The protocol version this connection settled on, or `null` before [connect] completes.
@@ -560,10 +574,43 @@ public open class Client(private val clientInfo: Implementation, options: Client
      */
     @OptIn(ExperimentalMcpApi::class)
     final override suspend fun onNotificationRouted(notification: JSONRPCNotification) {
-        val store = responseCache ?: return
-        CACHE_INVALIDATING_NOTIFICATIONS[notification.method]?.forEach { method ->
-            invalidationCountByMethod.update { it.putting(method, (it[method] ?: 0) + 1) }
-            store.invalidate(method)
+        responseCache?.let { store ->
+            CACHE_INVALIDATING_NOTIFICATIONS[notification.method]?.forEach { method ->
+                invalidationCountByMethod.update { it.putting(method, (it[method] ?: 0) + 1) }
+                store.invalidate(method)
+            }
+        }
+        routeToSubscription(notification)
+    }
+
+    override fun onClose() {
+        val lost = McpException(RPCError.ErrorCode.CONNECTION_CLOSED, "Connection closed")
+        subscriptions.getAndSet(persistentMapOf()).values.forEach { it.end(cause = lost) }
+        super.onClose()
+    }
+
+    private fun routeToSubscription(notification: JSONRPCNotification) {
+        val open = subscriptions.value
+        if (open.isEmpty()) return
+        val params = notification.params as? JsonObject ?: return
+        val id = if (notification.method == Method.Defined.NotificationsCancelled.value) {
+            params["requestId"]
+        } else {
+            (params["_meta"] as? JsonObject)?.get(SUBSCRIPTION_ID_META_KEY)
+        }
+        try {
+            val subscription = id?.let { open[McpJson.decodeFromJsonElement<RequestId>(it)] } ?: return
+            val decoded = McpJson.decodeFromJsonElement<ServerNotification>(McpJson.encodeToJsonElement(notification))
+            when (decoded) {
+                is CancelledNotification -> subscription.end(cause = null)
+
+                is SubscriptionsAcknowledgedNotification ->
+                    subscription.acknowledged.complete(decoded.params.notifications)
+
+                else -> subscription.deliver(decoded)
+            }
+        } catch (e: SerializationException) {
+            logger.warn(e) { "Dropping a malformed ${notification.method}" }
         }
     }
 
@@ -637,6 +684,18 @@ public open class Client(private val clientInfo: Implementation, options: Client
                 val skills = serverCapabilities?.extensions?.get(SKILLS_EXTENSION_ID)
                 check(skills?.get("directoryRead") == JsonPrimitive(true)) {
                     "Server does not support directory reads (required for $method)"
+                }
+            }
+
+            Method.Defined.SubscriptionsListen -> {
+                val caps = serverCapabilities
+                check(
+                    caps?.tools?.listChanged == true ||
+                        caps?.prompts?.listChanged == true ||
+                        caps?.resources?.listChanged == true ||
+                        caps?.resources?.subscribe == true,
+                ) {
+                    "Server does not support subscriptions (required for $method)"
                 }
             }
 
@@ -929,6 +988,64 @@ public open class Client(private val clientInfo: Implementation, options: Client
      */
     public suspend fun unsubscribeResource(request: UnsubscribeRequest, options: RequestOptions? = null): EmptyResult =
         request(request, options)
+
+    /**
+     * Opens a `subscriptions/listen` stream for [filter] and runs [block] once the server has
+     * acknowledged it. Returning from [block] closes the stream.
+     *
+     * ```kotlin
+     * client.listen(SubscriptionFilter(toolsListChanged = true)) {
+     *     var tools = client.listTools().tools
+     *     notifications.collect { tools = client.listTools().tools }
+     * }
+     * ```
+     *
+     * @param filter The notification types to receive.
+     * @param options Optional request options; [RequestOptions.timeout] bounds the wait for the acknowledgement.
+     * @param block Runs while the stream is open.
+     * @return What [block] returns.
+     * @throws IllegalStateException If the server does not support subscriptions.
+     * @throws McpException If the server rejects the stream or does not acknowledge it in time.
+     */
+    @OptIn(InternalMcpApi::class)
+    public suspend fun <R> listen(
+        filter: SubscriptionFilter,
+        options: RequestOptions? = null,
+        block: suspend Subscription.() -> R,
+    ): R = coroutineScope {
+        val subscription = ClientSubscription()
+        val stream = launch(start = CoroutineStart.UNDISPATCHED) {
+            var failure: Exception? = null
+            try {
+                request<EmptyResult>(
+                    SubscriptionsListenRequest(SubscriptionsListenRequestParams(notifications = filter)),
+                    RequestOptions(timeout = Duration.INFINITE),
+                ) { id ->
+                    subscription.requestId = id
+                    subscriptions.update { it.putting(id, subscription) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+            } finally {
+                subscription.end(cause = failure)
+                subscription.requestId?.let { id -> subscriptions.update { it.removing(id) } }
+            }
+        }
+        try {
+            val timeout = options?.timeout ?: DEFAULT_REQUEST_TIMEOUT
+            subscription.honored = withTimeoutOrNull(timeout) { subscription.acknowledged.await() }
+                ?: throw McpException(
+                    code = RPCError.ErrorCode.REQUEST_TIMEOUT,
+                    message = "The server did not acknowledge subscriptions/listen in time",
+                    data = JsonObject(mapOf("timeout" to JsonPrimitive(timeout.inWholeMilliseconds))),
+                )
+            subscription.block()
+        } finally {
+            stream.cancel()
+        }
+    }
 
     /**
      * Calls a tool on the server by name, passing the specified arguments and metadata.

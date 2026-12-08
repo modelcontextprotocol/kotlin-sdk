@@ -330,22 +330,22 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
 
     override suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification) {
         logger.debug { "Sending resource updated notification for: ${notification.params.uri}" }
-        notification(notification)
+        sendChange(notification)
     }
 
     override suspend fun sendResourceListChanged() {
         logger.debug { "Sending resource list changed notification" }
-        notification(ResourceListChangedNotification())
+        sendChange(ResourceListChangedNotification())
     }
 
     override suspend fun sendToolListChanged() {
         logger.debug { "Sending tool list changed notification" }
-        notification(ToolListChangedNotification())
+        sendChange(ToolListChangedNotification())
     }
 
     override suspend fun sendPromptListChanged() {
         logger.debug { "Sending prompt list changed notification" }
-        notification(PromptListChangedNotification())
+        sendChange(PromptListChangedNotification())
     }
 
     override suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification) {
@@ -376,6 +376,14 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
     }
 
     private val didHandshake: Boolean get() = session.protocolVersion != null
+
+    private suspend fun sendChange(notification: ServerNotification) {
+        if (didHandshake) {
+            notification(notification)
+        } else {
+            session.listenSubscriptions.value.forEach { it.offer(notification) }
+        }
+    }
 
     /** Whether a `logging/setLevel` the client issued on this connection admits [level]. */
     private fun acceptedByLevelSetting(level: LoggingLevel): Boolean {

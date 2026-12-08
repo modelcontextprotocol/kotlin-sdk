@@ -25,6 +25,15 @@ abstract interface io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore 
     abstract suspend fun put(io.modelcontextprotocol.kotlin.sdk.client/CacheKey, io.modelcontextprotocol.kotlin.sdk.client/CacheEntry) // io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore.put|put(io.modelcontextprotocol.kotlin.sdk.client.CacheKey;io.modelcontextprotocol.kotlin.sdk.client.CacheEntry){}[0]
 }
 
+abstract interface io.modelcontextprotocol.kotlin.sdk.client/Subscription { // io.modelcontextprotocol.kotlin.sdk.client/Subscription|null[0]
+    abstract val honored // io.modelcontextprotocol.kotlin.sdk.client/Subscription.honored|{}honored[0]
+        abstract fun <get-honored>(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.client/Subscription.honored.<get-honored>|<get-honored>(){}[0]
+    abstract val id // io.modelcontextprotocol.kotlin.sdk.client/Subscription.id|{}id[0]
+        abstract fun <get-id>(): io.modelcontextprotocol.kotlin.sdk.types/RequestId // io.modelcontextprotocol.kotlin.sdk.client/Subscription.id.<get-id>|<get-id>(){}[0]
+    abstract val notifications // io.modelcontextprotocol.kotlin.sdk.client/Subscription.notifications|{}notifications[0]
+        abstract fun <get-notifications>(): kotlinx.coroutines.flow/Flow<io.modelcontextprotocol.kotlin.sdk.types/ServerNotification> // io.modelcontextprotocol.kotlin.sdk.client/Subscription.notifications.<get-notifications>|<get-notifications>(){}[0]
+}
+
 sealed interface io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode { // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode|null[0]
     final class Pin : io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode { // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode.Pin|null[0]
         constructor <init>(kotlin/String) // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode.Pin.<init>|<init>(kotlin.String){}[0]
@@ -202,6 +211,7 @@ open class io.modelcontextprotocol.kotlin.sdk.client/Client : io.modelcontextpro
     final fun removeRoots(kotlin.collections/List<kotlin/String>): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.client/Client.removeRoots|removeRoots(kotlin.collections.List<kotlin.String>){}[0]
     final fun setElicitationCompleteHandler(kotlin/Function1<io.modelcontextprotocol.kotlin.sdk.types/ElicitationCompleteNotification, kotlin/Unit>) // io.modelcontextprotocol.kotlin.sdk.client/Client.setElicitationCompleteHandler|setElicitationCompleteHandler(kotlin.Function1<io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification,kotlin.Unit>){}[0]
     final fun setElicitationHandler(kotlin/Function1<io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest, io.modelcontextprotocol.kotlin.sdk.types/ElicitResult>) // io.modelcontextprotocol.kotlin.sdk.client/Client.setElicitationHandler|setElicitationHandler(kotlin.Function1<io.modelcontextprotocol.kotlin.sdk.types.ElicitRequest,io.modelcontextprotocol.kotlin.sdk.types.ElicitResult>){}[0]
+    final suspend fun <#A1: kotlin/Any?> listen(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ..., kotlin.coroutines/SuspendFunction1<io.modelcontextprotocol.kotlin.sdk.client/Subscription, #A1>): #A1 // io.modelcontextprotocol.kotlin.sdk.client/Client.listen|listen(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?;kotlin.coroutines.SuspendFunction1<io.modelcontextprotocol.kotlin.sdk.client.Subscription,0:0>){0§<kotlin.Any?>}[0]
     final suspend fun callTool(io.modelcontextprotocol.kotlin.sdk.types/CallToolRequest, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ...): io.modelcontextprotocol.kotlin.sdk.types/CallToolResult // io.modelcontextprotocol.kotlin.sdk.client/Client.callTool|callTool(io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?){}[0]
     final suspend fun callTool(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/Any?>, kotlin.collections/Map<kotlin/String, kotlin/Any?> = ..., io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ...): io.modelcontextprotocol.kotlin.sdk.types/CallToolResult // io.modelcontextprotocol.kotlin.sdk.client/Client.callTool|callTool(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.Any?>;kotlin.collections.Map<kotlin.String,kotlin.Any?>;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?){}[0]
     final suspend fun complete(io.modelcontextprotocol.kotlin.sdk.types/CompleteRequest, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ...): io.modelcontextprotocol.kotlin.sdk.types/CompleteResult // io.modelcontextprotocol.kotlin.sdk.client/Client.complete|complete(io.modelcontextprotocol.kotlin.sdk.types.CompleteRequest;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?){}[0]
@@ -225,6 +235,7 @@ open class io.modelcontextprotocol.kotlin.sdk.client/Client : io.modelcontextpro
     open fun assertCapabilityForMethod(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertCapabilityForMethod|assertCapabilityForMethod(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     open fun assertNotificationCapability(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertNotificationCapability|assertNotificationCapability(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     open fun assertRequestHandlerCapability(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.client/Client.assertRequestHandlerCapability|assertRequestHandlerCapability(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
+    open fun onClose() // io.modelcontextprotocol.kotlin.sdk.client/Client.onClose|onClose(){}[0]
     open fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/Client.toString|toString(){}[0]
     open suspend fun connect(io.modelcontextprotocol.kotlin.sdk.shared/Transport) // io.modelcontextprotocol.kotlin.sdk.client/Client.connect|connect(io.modelcontextprotocol.kotlin.sdk.shared.Transport){}[0]
 }

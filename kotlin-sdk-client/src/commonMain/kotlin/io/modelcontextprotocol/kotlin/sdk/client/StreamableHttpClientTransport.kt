@@ -3,14 +3,17 @@ package io.modelcontextprotocol.kotlin.sdk.client
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.sse.ClientSSESession
 import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.plugins.sse.sseSession
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.delete
 import io.ktor.client.request.headers
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -36,10 +39,12 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.MCP_METHOD_HEADER
 import io.modelcontextprotocol.kotlin.sdk.types.MCP_NAME_HEADER
 import io.modelcontextprotocol.kotlin.sdk.types.MCP_PROTOCOL_VERSION_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.NAME_BEARING_METHODS
 import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
+import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.encodeMcpHeaderValue
 import kotlinx.atomicfu.atomic
@@ -66,6 +71,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val MCP_SESSION_ID_HEADER = "mcp-session-id"
@@ -78,6 +84,8 @@ private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
  * terminating the event cannot grow the client's buffer without bound.
  */
 private const val DEFAULT_MAX_INLINE_SSE_EVENT_SIZE: Int = 16 * 1024 * 1024
+
+private val LISTEN_IDLE_TIMEOUT: Duration = 5.minutes
 
 /**
  * Represents an error from the Streamable HTTP transport.
@@ -200,15 +208,29 @@ public class StreamableHttpClientTransport(
         }
 
         val jsonBody = McpJson.encodeToString(message)
-        val response = client.post(url) {
+        client.preparePost(url) {
             applyCommonHeaders(this)
             applyStandardPostHeaders(this, message)
             headers.append(HttpHeaders.Accept, "${ContentType.Application.Json}, ${ContentType.Text.EventStream}")
             contentType(ContentType.Application.Json)
             setBody(jsonBody)
+            if (message is JSONRPCRequest && HttpTimeoutCapability in client.engine.supportedCapabilities) {
+                timeout {
+                    requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                    if (message.method == Method.Defined.SubscriptionsListen.value) {
+                        socketTimeoutMillis = LISTEN_IDLE_TIMEOUT.inWholeMilliseconds
+                    }
+                }
+            }
             requestBuilder()
-        }
+        }.execute { response -> handlePostResponse(message, response, options) }
+    }
 
+    private suspend fun handlePostResponse(
+        message: JSONRPCMessage,
+        response: HttpResponse,
+        options: TransportSendOptions?,
+    ) {
         response.headers[MCP_SESSION_ID_HEADER]?.let { sessionId = it }
 
         if (response.status == HttpStatusCode.Accepted) {
@@ -242,12 +264,18 @@ public class StreamableHttpClientTransport(
             ContentType.Text.EventStream -> {
                 val replayMessageId = if (message is JSONRPCRequest) message.id else null
                 val result = handleInlineSse(response, replayMessageId, options?.onResumptionToken)
-                if (result.hasPrimingEvent && !result.receivedResponse) {
+                if (result.receivedResponse) return
+                if (result.hasPrimingEvent && !message.isModernRequest()) {
                     resumeStream(
                         resumptionToken = result.lastEventId,
                         replayMessageId = replayMessageId,
                         onResumptionToken = options?.onResumptionToken,
                         initialServerRetryDelay = result.serverRetryDelay,
+                    )
+                } else if (replayMessageId != null) {
+                    throw McpException(
+                        code = RPCError.ErrorCode.CONNECTION_CLOSED,
+                        message = "The response stream of request $replayMessageId closed before the response",
                     )
                 }
             }
@@ -501,9 +529,8 @@ public class StreamableHttpClientTransport(
      */
     @OptIn(ExperimentalMcpApi::class)
     private fun applyStandardPostHeaders(builder: HttpRequestBuilder, message: JSONRPCMessage) {
-        if (message !is JSONRPCRequest) return
+        if (message !is JSONRPCRequest || !message.isModernRequest()) return
         val params = message.params as? JsonObject ?: return
-        if ((params["_meta"] as? JsonObject)?.containsKey(PROTOCOL_VERSION_META_KEY) != true) return
 
         builder.headers {
             append(MCP_METHOD_HEADER, message.method)
@@ -511,6 +538,13 @@ public class StreamableHttpClientTransport(
             val nameKey = NAME_BEARING_METHODS[message.method] ?: return@headers
             params.stringValue(nameKey)?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
         }
+    }
+
+    @OptIn(ExperimentalMcpApi::class)
+    private fun JSONRPCMessage.isModernRequest(): Boolean {
+        if (this !is JSONRPCRequest) return false
+        val meta = (params as? JsonObject)?.get("_meta") as? JsonObject ?: return false
+        return meta.containsKey(PROTOCOL_VERSION_META_KEY)
     }
 
     private fun JsonObject.stringValue(key: String): String? =
