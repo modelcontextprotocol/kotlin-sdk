@@ -20,7 +20,10 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.close
+import io.ktor.utils.io.writeStringUtf8
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
@@ -41,8 +44,11 @@ import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -357,6 +363,46 @@ class StreamableHttpClientTransportTest {
     @Test
     fun `should reject a non-positive inline SSE event size limit`() {
         shouldThrow<IllegalArgumentException> { createTransport(maxInlineSseEventSize = 0) }
+    }
+
+    @Test
+    fun `should deliver inline SSE events while the POST response is still open`() = runTest {
+        val body = ByteChannel()
+        val transport = createTransport {
+            respond(
+                body,
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+            )
+        }
+        val response = McpJson.encodeToString<JSONRPCMessage>(
+            JSONRPCResponse(id = RequestId.StringId("req-1"), result = EmptyResult()),
+        )
+        val progress =
+            """{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"t","progress":50}}"""
+        transport.start()
+
+        withContext(Dispatchers.Default) {
+            val send = launch { transport.send(request) }
+            try {
+                body.writeStringUtf8(sseEvent("id: 1", "data: $progress"))
+                body.flush()
+
+                // The stream is still open, so the notification must arrive before the final response is sent.
+                withTimeout(5_000) {
+                    while (messages.isEmpty()) delay(10)
+                }
+                messages.single().shouldBeInstanceOf<JSONRPCNotification>().method shouldBe "notifications/progress"
+            } finally {
+                body.writeStringUtf8(sseEvent("id: 2", "data: $response"))
+                body.close()
+                send.join()
+            }
+        }
+
+        messages.last().shouldBeInstanceOf<JSONRPCResponse>().id shouldBe RequestId.StringId("req-1")
+        errors.shouldBeEmpty()
+        transport.close()
     }
 
     private suspend fun transportWithSession(deleteStatus: HttpStatusCode): StreamableHttpClientTransport {

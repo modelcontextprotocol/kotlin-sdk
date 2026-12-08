@@ -10,7 +10,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.delete
 import io.ktor.client.request.headers
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -200,15 +200,23 @@ public class StreamableHttpClientTransport(
         }
 
         val jsonBody = McpJson.encodeToString(message)
-        val response = client.post(url) {
+        // `execute` hands over the response before its body is read, so an SSE reply is consumed as it streams in.
+        // `client.post` would buffer the whole body first, delaying every event until the server closes the stream.
+        client.preparePost(url) {
             applyCommonHeaders(this)
             applyStandardPostHeaders(this, message)
             headers.append(HttpHeaders.Accept, "${ContentType.Application.Json}, ${ContentType.Text.EventStream}")
             contentType(ContentType.Application.Json)
             setBody(jsonBody)
             requestBuilder()
-        }
+        }.execute { response -> handlePostResponse(message, options, response) }
+    }
 
+    private suspend fun handlePostResponse(
+        message: JSONRPCMessage,
+        options: TransportSendOptions?,
+        response: HttpResponse,
+    ) {
         response.headers[MCP_SESSION_ID_HEADER]?.let { sessionId = it }
 
         if (response.status == HttpStatusCode.Accepted) {
