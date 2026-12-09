@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.types
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -493,6 +494,8 @@ private fun selectServerResultDeserializer(element: JsonElement): Deserializatio
         "task" in jsonObject -> CreateTaskResult.serializer()
         "tasks" in jsonObject -> ListTasksResult.serializer()
         "taskId" in jsonObject -> GetTaskResult.serializer()
+        "skills" in jsonObject -> ListSkillsResult.serializer()
+        "skill" in jsonObject -> GetSkillResult.serializer()
         else -> null
     }
 }
@@ -512,20 +515,14 @@ internal object RequestResultPolymorphicSerializer :
             ?: CustomResultSerializer
 }
 
+/** Re-reads a result decoded by its shape as the result of [method]. */
+@InternalMcpApi
 @OptIn(ExperimentalMcpApi::class)
-private val resultDeserializersByMethod: Map<String, DeserializationStrategy<RequestResult>> by lazy {
-    mapOf(
-        Method.Defined.SkillsList.value to ListSkillsResult.serializer(),
-        Method.Defined.SkillsGet.value to GetSkillResult.serializer(),
-        Method.Defined.ResourcesDirectoryRead.value to ReadResourceDirectoryResult.serializer(),
-    )
-}
-
-internal fun RequestResult.decodedFor(method: Method): RequestResult {
-    val deserializer = resultDeserializersByMethod[method.value] ?: return this
+public fun RequestResult.decodedFor(method: String): RequestResult {
+    if (method != Method.Defined.ResourcesDirectoryRead.value || this is ReadResourceDirectoryResult) return this
     val json = (this as? CustomResult)?.json
         ?: McpJson.encodeToJsonElement(RequestResultPolymorphicSerializer, this).jsonObject
-    return McpJson.decodeFromJsonElement(deserializer, json)
+    return McpJson.decodeFromJsonElement(ReadResourceDirectoryResult.serializer(), json)
 }
 
 /**

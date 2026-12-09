@@ -1,6 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.integration
 
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.CacheEntry
 import io.modelcontextprotocol.kotlin.sdk.client.CacheKey
@@ -24,12 +25,14 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
+import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
+import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
@@ -120,7 +123,7 @@ class ResponseCacheTest {
     }
 
     @Test
-    fun `a resources list-changed notification stales the cached skills results`() = runBlocking {
+    fun `skills results are cached through a JSON store until the resources list changes`() = runBlocking {
         val server = Server(
             serverInfo = Implementation("cache-server", "1.0"),
             options = ServerOptions(
@@ -130,7 +133,7 @@ class ResponseCacheTest {
                 ),
             ),
         )
-        val client = cachingClient(InMemoryResponseCacheStore())
+        val client = cachingClient(JsonCacheStore())
         val skill = Skill(
             uri = "skill://refunds/SKILL.md",
             frontmatter = buildJsonObject {
@@ -167,12 +170,12 @@ class ResponseCacheTest {
             CompletableDeferred(Unit)
         }
 
+        val directory = ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds"))
+
         suspend fun readSkills() {
             client.listSkills()
             client.getSkill(GetSkillRequest(GetSkillRequestParams(skill.uri)))
-            client.readResourceDirectory(
-                ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds")),
-            )
+            client.readResourceDirectory(directory).shouldBeInstanceOf<ReadResourceDirectoryResult>()
         }
         readSkills()
         readSkills()
@@ -454,5 +457,13 @@ class ResponseCacheTest {
             CompletableDeferred(Unit)
         }
         return announced
+    }
+
+    private class JsonCacheStore(private val inner: ResponseCacheStore = InMemoryResponseCacheStore()) :
+        ResponseCacheStore by inner {
+        override suspend fun get(key: CacheKey): CacheEntry? = inner.get(key)?.let { entry ->
+            val json = McpJson.encodeToString<RequestResult>(entry.result)
+            entry.copy(result = McpJson.decodeFromString<RequestResult>(json))
+        }
     }
 }

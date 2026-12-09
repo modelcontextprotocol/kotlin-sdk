@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.DEFAULT_REQUEST_TIMEOUT
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
@@ -83,6 +84,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.TitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
+import io.modelcontextprotocol.kotlin.sdk.types.decodedFor
 import io.modelcontextprotocol.kotlin.sdk.types.isModernProtocolVersion
 import io.modelcontextprotocol.kotlin.sdk.types.serverInfo
 import io.modelcontextprotocol.kotlin.sdk.types.supportsUrl
@@ -517,7 +519,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
      *   listing the cursor-less key names, so serving it from — or filing it under — that key would
      *   return one page as the whole list. Such calls neither read nor write the cache.
      */
-    @OptIn(ExperimentalMcpApi::class, ExperimentalTime::class)
+    @OptIn(ExperimentalMcpApi::class, ExperimentalTime::class, InternalMcpApi::class)
     private suspend fun <T : RequestResult> cached(
         method: String,
         paramsKey: String,
@@ -537,7 +539,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
         if (mode == CacheMode.Use) {
             store.get(key)?.takeIf { Clock.System.now() < it.expiresAt }?.let {
                 @Suppress("UNCHECKED_CAST")
-                return it.result as T
+                return it.result.decodedFor(method) as T
             }
         }
         val invalidationsBeforeFetch = invalidationCountByMethod.value[method]

@@ -1070,6 +1070,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      *
      * Do not use this method to emit notifications! Use notification() instead.
      */
+    @OptIn(InternalMcpApi::class)
     public suspend fun <T : RequestResult> request(request: Request, options: RequestOptions? = null): T {
         logger.trace { "Sending request: ${request.method}" }
         val result = CompletableDeferred<T>()
@@ -1124,7 +1125,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 }
 
                 try {
-                    val value = response!!.result.decodedFor(request.method)
+                    val value = response!!.result.decodedFor(request.method.value)
                     if (value is CustomResult) {
                         throw SerializationException(
                             "Cannot determine RequestResult type from JSON: ${value.json.keys}",

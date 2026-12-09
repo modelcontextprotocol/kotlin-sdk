@@ -194,7 +194,7 @@ class JsonRpcTest {
             {
               "id": 3,
               "result": {
-                "skills": [{ "uri": "skill://code-review/SKILL.md" }],
+                "widgets": [{ "id": "code-review" }],
                 "_meta": { "traceId": "abc" }
               },
               "jsonrpc": "2.0"
