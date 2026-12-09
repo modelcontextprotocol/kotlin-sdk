@@ -427,6 +427,13 @@ public open class ServerSession(
 
     override fun hashCode(): Int = sessionId.hashCode()
 
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "ServerSession"
+        val client = clientVersion?.let { "${it.name}@${it.version}" }
+        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.name}@${serverInfo.version}, " +
+            "clientInfo=$client, connected=${transport != null})"
+    }
+
     // Start the ClientConnection redirection section
 
     /**

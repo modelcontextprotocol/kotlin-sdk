@@ -429,6 +429,19 @@ class ClientTest {
         }
     }
 
+    @Test
+    fun `toString should identify both sides once connected`() = runTest {
+        val client = newClient()
+        val server = newServer()
+        val session = connect(client, server)
+
+        client.toString() shouldBe "Client(clientInfo=test client@1.0, serverInfo=test server@1.0, connected=true)"
+        session.toString() shouldBe
+            "ServerSession(sessionId=${session.sessionId}, serverInfo=test server@1.0, " +
+            "clientInfo=test client@1.0, connected=true)"
+        server.toString() shouldBe "Server(serverInfo=test server@1.0, sessions=1)"
+    }
+
     private fun initializeResult(protocolVersion: String) = InitializeResult(
         protocolVersion = protocolVersion,
         capabilities = ServerCapabilities(),
