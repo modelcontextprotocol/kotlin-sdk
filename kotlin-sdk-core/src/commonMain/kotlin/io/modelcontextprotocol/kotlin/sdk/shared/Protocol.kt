@@ -339,9 +339,6 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     public val transport: Transport?
         get() = connectionRef.value?.transport
 
-    /** Returns the class name and whether a [transport] is currently connected. */
-    override fun toString(): String = "${this::class.simpleName ?: "Protocol"}(connected=${transport != null})"
-
     private val _requestHandlers:
         AtomicRef<PersistentMap<String, suspend (JSONRPCRequest, RequestHandlerExtra) -> RequestResult?>> =
         atomic(persistentMapOf())
@@ -1328,6 +1325,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     public fun removeNotificationHandler(method: Method) {
         _notificationHandlers.update { current -> current.removing(method.value) }
     }
+
+    override fun toString(): String = "${this::class.simpleName ?: "Protocol"}(connected=${transport != null})"
 
     private class Connection(
         val transport: Transport,

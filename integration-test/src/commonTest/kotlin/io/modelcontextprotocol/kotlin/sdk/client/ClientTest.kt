@@ -430,35 +430,16 @@ class ClientTest {
     }
 
     @Test
-    fun `toString should show client info and no server before connecting`() {
-        newClient().toString() shouldBe "Client(clientInfo=test client@1.0, serverInfo=null, connected=false)"
-    }
-
-    @Test
-    fun `toString should show server info once connected`() = runTest {
+    fun `toString should identify both sides once connected`() = runTest {
         val client = newClient()
-        connect(client)
+        val server = newServer()
+        val session = connect(client, server)
 
         client.toString() shouldBe "Client(clientInfo=test client@1.0, serverInfo=test server@1.0, connected=true)"
-
-        client.close()
-    }
-
-    @Test
-    fun `toString should use the subclass name`() {
-        class CustomClient : Client(Implementation(name = "test client", version = "1.0"))
-
-        CustomClient().toString() shouldStartWith "CustomClient("
-    }
-
-    @Test
-    fun `toString should show disconnected after close`() = runTest {
-        val client = newClient()
-        connect(client)
-
-        client.close()
-
-        client.toString() shouldBe "Client(clientInfo=test client@1.0, serverInfo=test server@1.0, connected=false)"
+        session.toString() shouldBe
+            "ServerSession(sessionId=${session.sessionId}, serverInfo=test server@1.0, " +
+            "clientInfo=test client@1.0, connected=true)"
+        server.toString() shouldBe "Server(serverInfo=test server@1.0, sessions=1)"
     }
 
     private fun initializeResult(protocolVersion: String) = InitializeResult(

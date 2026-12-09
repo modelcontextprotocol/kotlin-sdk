@@ -109,17 +109,6 @@ public open class ServerSession(
     final override val outboundServerInfo: Implementation? get() = serverInfo.takeIf { sendServerInfo }
 
     /**
-     * Returns the runtime class name, the [sessionId], the server and client implementations as
-     * `name@version` (the client is `null` before initialization), and whether a transport is connected.
-     */
-    override fun toString(): String {
-        val name = this::class.simpleName ?: "ServerSession"
-        val client = clientVersion?.let { "${it.name}@${it.version}" }
-        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.name}@${serverInfo.version}, " +
-            "clientInfo=$client, connected=${transport != null})"
-    }
-
-    /**
      * The capabilities supported by the server, related to the session.
      */
     private val serverCapabilities = options.capabilities
@@ -437,6 +426,13 @@ public open class ServerSession(
     }
 
     override fun hashCode(): Int = sessionId.hashCode()
+
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "ServerSession"
+        val client = clientVersion?.let { "${it.name}@${it.version}" }
+        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.name}@${serverInfo.version}, " +
+            "clientInfo=$client, connected=${transport != null})"
+    }
 
     // Start the ClientConnection redirection section
 

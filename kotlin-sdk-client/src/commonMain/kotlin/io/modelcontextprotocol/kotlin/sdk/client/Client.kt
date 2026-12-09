@@ -273,17 +273,6 @@ public open class Client(private val clientInfo: Implementation, options: Client
         return request.copy(params = JsonObject(params + ("_meta" to meta)))
     }
 
-    /**
-     * Returns the runtime class name, the client and server implementations as `name@version`
-     * (the server is `null` before initialization), and whether a transport is connected.
-     */
-    override fun toString(): String {
-        val name = this::class.simpleName ?: "Client"
-        val server = serverVersion?.let { "${it.name}@${it.version}" }
-        return "$name(clientInfo=${clientInfo.name}@${clientInfo.version}, serverInfo=$server, " +
-            "connected=${transport != null})"
-    }
-
     init {
         logger.debug { "Initializing MCP client with capabilities: $capabilities" }
 
@@ -1183,5 +1172,12 @@ public open class Client(private val clientInfo: Implementation, options: Client
                     "and contain only alphanumerics, hyphens, underscores, or dots"
             }
         }
+    }
+
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "Client"
+        val server = serverVersion?.let { "${it.name}@${it.version}" }
+        return "$name(clientInfo=${clientInfo.name}@${clientInfo.version}, serverInfo=$server, " +
+            "connected=${transport != null})"
     }
 }
