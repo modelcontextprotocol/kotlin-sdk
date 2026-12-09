@@ -1,6 +1,5 @@
 package io.modelcontextprotocol.kotlin.sdk.client
 
-import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.DiscoverResult
 import io.modelcontextprotocol.kotlin.sdk.types.HANDSHAKE_PROTOCOL_VERSIONS
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
@@ -19,7 +18,6 @@ import kotlin.time.Duration.Companion.seconds
  * The two lifecycles cannot interoperate, so a client settles this once per connection — unlike a
  * server, which decides it per request.
  */
-@ExperimentalMcpApi
 public sealed interface VersionNegotiationMode {
     /**
      * The plain `initialize` handshake, byte-identical to a client built without this option.
