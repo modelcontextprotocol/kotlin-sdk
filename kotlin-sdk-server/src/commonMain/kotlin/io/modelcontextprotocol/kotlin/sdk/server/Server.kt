@@ -986,6 +986,11 @@ public open class Server(
         sessionRegistry.getSessionOrNull(sessionId)?.removeNotificationHandler(method)
     }
     // End the notification handling section
+
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "Server"
+        return "$name(serverInfo=${serverInfo.name}@${serverInfo.version}, sessions=${sessions.size})"
+    }
 }
 
 @OptIn(ExperimentalMcpApi::class)

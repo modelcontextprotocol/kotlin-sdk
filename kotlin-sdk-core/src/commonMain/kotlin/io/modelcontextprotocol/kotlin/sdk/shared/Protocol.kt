@@ -1326,6 +1326,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         _notificationHandlers.update { current -> current.removing(method.value) }
     }
 
+    override fun toString(): String = "${this::class.simpleName ?: "Protocol"}(connected=${transport != null})"
+
     private class Connection(
         val transport: Transport,
         val handlerScope: CoroutineScope,

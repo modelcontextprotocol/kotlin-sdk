@@ -1173,4 +1173,11 @@ public open class Client(private val clientInfo: Implementation, options: Client
             }
         }
     }
+
+    override fun toString(): String {
+        val name = this::class.simpleName ?: "Client"
+        val server = serverVersion?.let { "${it.name}@${it.version}" }
+        return "$name(clientInfo=${clientInfo.name}@${clientInfo.version}, serverInfo=$server, " +
+            "connected=${transport != null})"
+    }
 }
