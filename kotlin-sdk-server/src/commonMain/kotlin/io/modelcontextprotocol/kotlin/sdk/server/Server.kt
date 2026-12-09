@@ -1,6 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.encodeURLPathPart
 import io.ktor.util.sha256
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.utils.warnIfInvalidToolName
@@ -88,6 +89,7 @@ private val logger = KotlinLogging.logger {}
 private const val SKILL_MD = "SKILL.md"
 private const val SKILL_MD_MIME_TYPE = "text/markdown"
 private val SKILL_NAME = Regex("[a-z0-9]+(-[a-z0-9]+)*")
+private val SKILL_URI = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^?#]+/SKILL\.md""")
 
 /**
  * Configuration options for the MCP server.
@@ -614,6 +616,7 @@ public open class Server(
             logger.error { "Failed to add resource '$name': Server does not support resources capability" }
             "Server does not support resources capability."
         }
+        require(skillFile(uri) == null) { "Resource $uri is already served as a skill file. Remove the skill first." }
         val resource = Resource(uri, name, description, mimeType)
         resourceRegistry.add(RegisteredResource(resource, readHandler))
     }
@@ -629,6 +632,8 @@ public open class Server(
             logger.error { "Failed to add resources: Server does not support resources capability" }
             "Server does not support resources capability."
         }
+        val taken = resourcesToAdd.map { it.resource.uri }.firstOrNull { skillFile(it) != null }
+        require(taken == null) { "Resource $taken is already served as a skill file. Remove the skill first." }
         resourceRegistry.addAll(resourcesToAdd)
     }
 
@@ -731,7 +736,8 @@ public open class Server(
      * @param files Every file of the skill by its path from the skill's directory, `SKILL.md` included.
      * @param meta Optional metadata for the skill's entry.
      * @throws IllegalStateException If the server does not declare the Skills extension.
-     * @throws IllegalArgumentException If the skill breaks a rule of the extension, or [uri] is already registered.
+     * @throws IllegalArgumentException If the skill breaks a rule of the extension, [uri] is already registered,
+     *   or a resource or another skill with different content already serves one of its files.
      */
     @ExperimentalMcpApi
     public fun addSkill(
@@ -743,8 +749,8 @@ public open class Server(
         checkNotNull(options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)) {
             "Server does not support skills. Declare the $SKILLS_EXTENSION_ID extension in ServerOptions."
         }
-        require(uri.endsWith("/$SKILL_MD") && "://" in uri) {
-            "Skill URI must have the form <scheme>://<skill-path>/$SKILL_MD, but was $uri"
+        require(SKILL_URI.matches(uri)) {
+            "Skill URI must have the form <scheme>://<skill-path>/$SKILL_MD with no query or fragment, but was $uri"
         }
         val root = uri.removeSuffix("/$SKILL_MD")
         val name = (frontmatter["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -766,10 +772,10 @@ public open class Server(
         for ((path, bytes) in files) {
             val segments = path.split('/')
             require(segments.none { it.isEmpty() || it == "." || it == ".." }) { "Invalid skill file path: $path" }
-            val fileUri = "$root/$path"
+            val fileUri = "$root/${segments.joinToString("/") { it.encodeURLPathPart() }}"
             val size = bytes.size.toLong()
             entries += SkillResource(fileUri, "sha256:${sha256(bytes).toHexString()}", size)
-            val mimeType = if (path == SKILL_MD) SKILL_MD_MIME_TYPE else null
+            val mimeType = if (segments.last() == SKILL_MD) SKILL_MD_MIME_TYPE else null
             contentByUri[fileUri] = try {
                 TextResourceContents(bytes.decodeToString(throwOnInvalidSequence = true), fileUri, mimeType)
             } catch (_: CharacterCodingException) {
@@ -786,6 +792,12 @@ public open class Server(
         }
         val clash = childrenByDirectory.keys.firstOrNull { it in contentByUri }
         require(clash == null) { "Skill file $clash is also a directory" }
+        val taken = contentByUri.entries.firstOrNull { (fileUri, content) ->
+            resourceRegistry.get(fileUri) != null || skillFile(fileUri).let { it != null && it != content }
+        }?.key
+        require(taken == null) {
+            "Skill file $taken is already served by a resource or by another skill with different content"
+        }
 
         skillRegistry.add(
             RegisteredSkill(
@@ -911,6 +923,9 @@ public open class Server(
         return ListResourcesResult(resources = resources.values.map { it.resource } + skillMds)
     }
 
+    private fun skillFile(uri: String): ResourceContents? =
+        skillRegistry.values.values.firstNotNullOfOrNull { it.contentByUri[uri] }
+
     private suspend fun handleReadResource(session: ServerSession, request: ReadResourceRequest): ReadResourceResult {
         val uri = request.params.uri
         logger.debug { "Handling read resource request for: $uri" }
@@ -919,7 +934,7 @@ public open class Server(
         resourceRegistry.get(uri)?.let { resource ->
             return resource.run { session.clientConnection.readHandler(request) }
         }
-        skillRegistry.values.values.firstNotNullOfOrNull { it.contentByUri[uri] }?.let { content ->
+        skillFile(uri)?.let { content ->
             return ReadResourceResult(listOf(content))
         }
 

@@ -2,7 +2,9 @@ package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.BlobResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
@@ -16,6 +18,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestPara
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Resource
 import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
@@ -37,7 +40,7 @@ private const val LOGO_URI = "skill://acme/billing/refunds/assets/logo.png"
 @OptIn(ExperimentalMcpApi::class)
 class ServerSkillsTest : AbstractServerFeaturesTest() {
 
-    private val skillMd = "---\nname: refunds\ndescription: Handle refunds\n---\n# Refunds\n".encodeToByteArray()
+    private val skillMd = skillMd("refunds")
     private val logo = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47)
     private val frontmatter = frontmatter("refunds")
     private val skillMdResource =
@@ -53,6 +56,9 @@ class ServerSkillsTest : AbstractServerFeaturesTest() {
         put("description", "Handle refunds")
         putJsonObject("metadata") { put("team", "billing") }
     }
+
+    private fun skillMd(name: String): ByteArray =
+        "---\nname: $name\ndescription: Handle refunds\nmetadata:\n  team: billing\n---\n".encodeToByteArray()
 
     private fun addRefunds() {
         server.addSkill(SKILL_URI, frontmatter, mapOf("SKILL.md" to skillMd, "assets/logo.png" to logo))
@@ -144,6 +150,8 @@ class ServerSkillsTest : AbstractServerFeaturesTest() {
             "dot segment" to
                 { server.addSkill("skill://refunds/SKILL.md", frontmatter, files + ("../a.md" to skillMd)) },
             "no authority" to { server.addSkill("skill:/refunds/SKILL.md", frontmatter, files) },
+            "no scheme" to { server.addSkill("://refunds/SKILL.md", frontmatter, files) },
+            "query" to { server.addSkill("skill://acme?scope=x/refunds/SKILL.md", frontmatter, files) },
             "file and directory at one path" to {
                 server.addSkill("skill://refunds/SKILL.md", frontmatter, files + ("a" to skillMd) + ("a/b" to skillMd))
             },
@@ -152,6 +160,44 @@ class ServerSkillsTest : AbstractServerFeaturesTest() {
         violations.forEach { (violation, add) ->
             withClue(violation) { shouldThrow<IllegalArgumentException> { add() } }
         }
+    }
+
+    @Test
+    fun `addSkill should let a nested skill share a file only with the same content`() {
+        addRefunds()
+        val billing = "skill://acme/billing/SKILL.md"
+        val files = mapOf("SKILL.md" to skillMd("billing"), "refunds/assets/logo.png" to logo)
+
+        shouldThrow<IllegalArgumentException> {
+            server.addSkill(billing, frontmatter("billing"), files + ("refunds/SKILL.md" to logo))
+        }
+        server.addSkill(billing, frontmatter("billing"), files + ("refunds/SKILL.md" to skillMd))
+    }
+
+    @Test
+    fun `a resource and a skill file should not share a URI`() {
+        addRefunds()
+        val notes = "skill://notes/SKILL.md"
+        server.addResource(notes, "notes", "Notes") { ReadResourceResult(emptyList()) }
+        val logoResource = RegisteredResource(Resource(LOGO_URI, "logo")) { ReadResourceResult(emptyList()) }
+
+        shouldThrow<IllegalArgumentException> {
+            server.addResource(LOGO_URI, "logo", "Logo") { ReadResourceResult(emptyList()) }
+        }
+        shouldThrow<IllegalArgumentException> { server.addResources(listOf(logoResource)) }
+        shouldThrow<IllegalArgumentException> {
+            server.addSkill(notes, frontmatter("notes"), mapOf("SKILL.md" to skillMd("notes")))
+        }
+    }
+
+    @Test
+    fun `skill file URIs should be percent-encoded`() = runTest {
+        server.addSkill(SKILL_URI, frontmatter, mapOf("SKILL.md" to skillMd, "my notes/#1.md" to logo))
+        val uri = "skill://acme/billing/refunds/my%20notes/%231.md"
+
+        val manifest = client.listSkills().skills.single().resources.shouldBeInstanceOf<SkillResources.Manifest>()
+        manifest.files.map { it.uri } shouldContain uri
+        client.readResource(ReadResourceRequest(ReadResourceRequestParams(uri))).contents.single().uri shouldBe uri
     }
 
     @Test
