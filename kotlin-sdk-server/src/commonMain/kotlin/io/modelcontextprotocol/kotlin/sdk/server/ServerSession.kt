@@ -1,8 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
-import io.modelcontextprotocol.kotlin.sdk.internal.nameAndVersion
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.BaseRequestParams
@@ -114,11 +112,11 @@ public open class ServerSession(
      * Returns the runtime class name, the [sessionId], the server and client implementations as
      * `name@version` (the client is `null` before initialization), and whether a transport is connected.
      */
-    @OptIn(InternalMcpApi::class)
     override fun toString(): String {
         val name = this::class.simpleName ?: "ServerSession"
-        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.nameAndVersion()}, " +
-            "clientInfo=${clientVersion?.nameAndVersion()}, connected=${transport != null})"
+        val client = clientVersion?.let { "${it.name}@${it.version}" }
+        return "$name(sessionId=$sessionId, serverInfo=${serverInfo.name}@${serverInfo.version}, " +
+            "clientInfo=$client, connected=${transport != null})"
     }
 
     /**
