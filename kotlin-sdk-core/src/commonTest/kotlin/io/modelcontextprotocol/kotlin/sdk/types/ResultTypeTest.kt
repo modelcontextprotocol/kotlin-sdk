@@ -41,6 +41,9 @@ class ResultTypeTest {
             ListRootsResult(roots = emptyList()),
             ElicitResult(action = ElicitResult.Action.Decline),
             ListTasksResult(tasks = emptyList()),
+            ListSkillsResult(skills = emptyList()),
+            GetSkillResult(Skill("skill://a/SKILL.md", JsonObject(emptyMap()), SkillResources.Dynamic)),
+            ReadResourceDirectoryResult(resources = emptyList()),
             DiscoverResult(supportedVersions = MODERN_PROTOCOL_VERSIONS, capabilities = ServerCapabilities()),
             InitializeResult(
                 capabilities = ServerCapabilities(),

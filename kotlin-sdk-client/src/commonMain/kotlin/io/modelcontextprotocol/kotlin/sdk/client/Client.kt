@@ -28,6 +28,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequest
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillResult
 import io.modelcontextprotocol.kotlin.sdk.types.HANDSHAKE_PROTOCOL_VERSIONS
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeRequest
@@ -48,6 +50,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingLevel
@@ -58,6 +62,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.PrimitiveSchemaDefinition
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Request
@@ -66,6 +72,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.Root
 import io.modelcontextprotocol.kotlin.sdk.types.RootsListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequest
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequestParams
@@ -567,6 +574,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
         logLevel = logLevel,
     )
 
+    @OptIn(ExperimentalMcpApi::class)
     override fun assertCapabilityForMethod(method: Method) {
         when (method) {
             Method.Defined.LoggingSetLevel -> {
@@ -616,6 +624,19 @@ public open class Client(private val clientInfo: Implementation, options: Client
             Method.Defined.TasksList,
             Method.Defined.TasksCancel,
             -> assertTasksCapabilityForMethod(method)
+
+            Method.Defined.SkillsList, Method.Defined.SkillsGet -> {
+                checkNotNull(serverCapabilities?.extensions?.get(SKILLS_EXTENSION_ID)) {
+                    "Server does not support skills (required for $method)"
+                }
+            }
+
+            Method.Defined.ResourcesDirectoryRead -> {
+                val skills = serverCapabilities?.extensions?.get(SKILLS_EXTENSION_ID)
+                check(skills?.get("directoryRead") == JsonPrimitive(true)) {
+                    "Server does not support directory reads (required for $method)"
+                }
+            }
 
             Method.Defined.Initialize, Method.Defined.Ping -> {
                 // No specific capability required
@@ -830,6 +851,62 @@ public open class Client(private val clientInfo: Implementation, options: Client
         options: RequestOptions? = null,
         cacheMode: CacheMode = CacheMode.Use,
     ): ReadResourceResult = cached(request.method.value, request.params.uri, cacheMode) { request(request, options) }
+
+    /**
+     * Lists the skills the server serves.
+     *
+     * @param request A request object for listing skills, with an optional cursor.
+     * @param options Optional request options.
+     * @param cacheMode How the response cache participates; effective only on the request-scoped
+     *   lifecycle with [ClientOptions.responseCache] set, and never for a request carrying a cursor.
+     * @return A page of skills.
+     * @throws IllegalStateException If the server does not declare the Skills extension.
+     */
+    @ExperimentalMcpApi
+    public suspend fun listSkills(
+        request: ListSkillsRequest = ListSkillsRequest(),
+        options: RequestOptions? = null,
+        cacheMode: CacheMode = CacheMode.Use,
+    ): ListSkillsResult = cached(request.method.value, "", cacheMode, cacheable = request.params?.cursor == null) {
+        request(request, options)
+    }
+
+    /**
+     * Gets a skill by the URI of its `SKILL.md`.
+     *
+     * @param request The request object containing the URI of the skill's `SKILL.md`.
+     * @param options Optional request options.
+     * @param cacheMode How the response cache participates; effective only on the request-scoped
+     *   lifecycle with [ClientOptions.responseCache] set.
+     * @return The skill.
+     * @throws IllegalStateException If the server does not declare the Skills extension.
+     */
+    @ExperimentalMcpApi
+    public suspend fun getSkill(
+        request: GetSkillRequest,
+        options: RequestOptions? = null,
+        cacheMode: CacheMode = CacheMode.Use,
+    ): GetSkillResult = cached(request.method.value, request.params.uri, cacheMode) { request(request, options) }
+
+    /**
+     * Lists the direct children of a directory resource.
+     *
+     * @param request The request object containing the directory URI and an optional cursor.
+     * @param options Optional request options.
+     * @param cacheMode How the response cache participates; effective only on the request-scoped
+     *   lifecycle with [ClientOptions.responseCache] set, and never for a request carrying a cursor.
+     * @return A page of the directory's children.
+     * @throws IllegalStateException If the server does not declare `directoryRead` in the Skills extension.
+     */
+    @ExperimentalMcpApi
+    public suspend fun readResourceDirectory(
+        request: ReadResourceDirectoryRequest,
+        options: RequestOptions? = null,
+        cacheMode: CacheMode = CacheMode.Use,
+    ): ReadResourceDirectoryResult =
+        cached(request.method.value, request.params.uri, cacheMode, cacheable = request.params.cursor == null) {
+            request(request, options)
+        }
 
     /**
      * Subscribes to resource changes on the server.

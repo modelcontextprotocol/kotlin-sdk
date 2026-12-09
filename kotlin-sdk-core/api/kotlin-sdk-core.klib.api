@@ -351,6 +351,7 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/Method { // io.modelco
         enum entry Ping // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.Ping|null[0]
         enum entry PromptsGet // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.PromptsGet|null[0]
         enum entry PromptsList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.PromptsList|null[0]
+        enum entry ResourcesDirectoryRead // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ResourcesDirectoryRead|null[0]
         enum entry ResourcesList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ResourcesList|null[0]
         enum entry ResourcesRead // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ResourcesRead|null[0]
         enum entry ResourcesSubscribe // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ResourcesSubscribe|null[0]
@@ -359,6 +360,8 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/Method { // io.modelco
         enum entry RootsList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.RootsList|null[0]
         enum entry SamplingCreateMessage // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SamplingCreateMessage|null[0]
         enum entry ServerDiscover // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ServerDiscover|null[0]
+        enum entry SkillsGet // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SkillsGet|null[0]
+        enum entry SkillsList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SkillsList|null[0]
         enum entry TasksCancel // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksCancel|null[0]
         enum entry TasksGet // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksGet|null[0]
         enum entry TasksList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksList|null[0]
@@ -627,6 +630,32 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/SingleSelectEnumSchema
     final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types/SingleSelectEnumSchema.Companion|null[0]
         final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SingleSelectEnumSchema> // io.modelcontextprotocol.kotlin.sdk.types/SingleSelectEnumSchema.Companion.serializer|serializer(){}[0]
         final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types/SingleSelectEnumSchema.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+sealed interface io.modelcontextprotocol.kotlin.sdk.types/SkillResources { // io.modelcontextprotocol.kotlin.sdk.types/SkillResources|null[0]
+    final class Manifest : io.modelcontextprotocol.kotlin.sdk.types/SkillResources { // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest|null[0]
+        constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/SkillResource>) // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.SkillResource>){}[0]
+
+        final val files // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.files|{}files[0]
+            final fun <get-files>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/SkillResource> // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.files.<get-files>|<get-files>(){}[0]
+
+        final fun component1(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/SkillResource> // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.component1|component1(){}[0]
+        final fun copy(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/SkillResource> = ...): io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.copy|copy(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.SkillResource>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Manifest.toString|toString(){}[0]
+    }
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SkillResources> // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+
+    final object Dynamic : io.modelcontextprotocol.kotlin.sdk.types/SkillResources { // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Dynamic|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Dynamic.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Dynamic.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResources.Dynamic.toString|toString(){}[0]
     }
 }
 
@@ -2619,6 +2648,103 @@ final class io.modelcontextprotocol.kotlin.sdk.types/GetPromptResult : io.modelc
     }
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequestParams){}[0]
+
+    final val method // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.method|{}method[0]
+        final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.method.<get-method>|<get-method>(){}[0]
+    final val params // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.params|{}params[0]
+        final fun <get-params>(): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.component1|component1(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams = ...): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequestParams){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest> { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequest){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequest.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams|null[0]
+    constructor <init>(kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.<init>|<init>(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.meta.<get-meta>|<get-meta>(){}[0]
+    final val uri // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.uri|{}uri[0]
+        final fun <get-uri>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.uri.<get-uri>|<get-uri>(){}[0]
+
+    final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.component1|component1(){}[0]
+    final fun component2(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.copy|copy(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams> { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequestParams){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillRequestParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult : io.modelcontextprotocol.kotlin.sdk.types/CacheableResult, io.modelcontextprotocol.kotlin.sdk.types/ServerResult { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/Skill, kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.Skill;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+
+    final val cacheScope // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.cacheScope|{}cacheScope[0]
+        final fun <get-cacheScope>(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.cacheScope.<get-cacheScope>|<get-cacheScope>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.meta.<get-meta>|<get-meta>(){}[0]
+    final val resultType // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.resultType|{}resultType[0]
+        final fun <get-resultType>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.resultType.<get-resultType>|<get-resultType>(){}[0]
+    final val skill // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.skill|{}skill[0]
+        final fun <get-skill>(): io.modelcontextprotocol.kotlin.sdk.types/Skill // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.skill.<get-skill>|<get-skill>(){}[0]
+    final val ttlMs // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.ttlMs|{}ttlMs[0]
+        final fun <get-ttlMs>(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.ttlMs.<get-ttlMs>|<get-ttlMs>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/Skill // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.component3|component3(){}[0]
+    final fun component4(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.component4|component4(){}[0]
+    final fun component5(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.component5|component5(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/Skill = ..., kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.Skill;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult> { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult) // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.GetSkillResult){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult> // io.modelcontextprotocol.kotlin.sdk.types/GetSkillResult.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.types/GetTaskPayloadRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest, io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/GetTaskPayloadRequest|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/GetTaskPayloadRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/GetTaskPayloadRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.GetTaskPayloadRequestParams){}[0]
 
@@ -3602,6 +3728,77 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult : io.modelc
     }
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest, io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequest { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequestParams? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams?){}[0]
+
+    final val method // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.method|{}method[0]
+        final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.method.<get-method>|<get-method>(){}[0]
+    final val params // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.params|{}params[0]
+        final fun <get-params>(): io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequestParams? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequestParams? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.component1|component1(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequestParams? = ...): io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest> { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest) // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.ListSkillsRequest){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsRequest.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult : io.modelcontextprotocol.kotlin.sdk.types/CacheableResult, io.modelcontextprotocol.kotlin.sdk.types/PaginatedResult, io.modelcontextprotocol.kotlin.sdk.types/ServerResult { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult|null[0]
+    constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Skill>, kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Skill>;kotlin.String?;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+
+    final val cacheScope // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.cacheScope|{}cacheScope[0]
+        final fun <get-cacheScope>(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.cacheScope.<get-cacheScope>|<get-cacheScope>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.meta.<get-meta>|<get-meta>(){}[0]
+    final val nextCursor // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.nextCursor|{}nextCursor[0]
+        final fun <get-nextCursor>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.nextCursor.<get-nextCursor>|<get-nextCursor>(){}[0]
+    final val resultType // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.resultType|{}resultType[0]
+        final fun <get-resultType>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.resultType.<get-resultType>|<get-resultType>(){}[0]
+    final val skills // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.skills|{}skills[0]
+        final fun <get-skills>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Skill> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.skills.<get-skills>|<get-skills>(){}[0]
+    final val ttlMs // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.ttlMs|{}ttlMs[0]
+        final fun <get-ttlMs>(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.ttlMs.<get-ttlMs>|<get-ttlMs>(){}[0]
+
+    final fun component1(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Skill> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component2|component2(){}[0]
+    final fun component3(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component3|component3(){}[0]
+    final fun component4(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component4|component4(){}[0]
+    final fun component5(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component5|component5(){}[0]
+    final fun component6(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.component6|component6(){}[0]
+    final fun copy(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Skill> = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.copy|copy(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Skill>;kotlin.String?;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult> { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult) // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.ListSkillsResult){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult> // io.modelcontextprotocol.kotlin.sdk.types/ListSkillsResult.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.types/ListTasksRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest, io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequest, io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/ListTasksRequest|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/PaginatedRequestParams? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ListTasksRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams?){}[0]
 
@@ -4279,6 +4476,109 @@ final class io.modelcontextprotocol.kotlin.sdk.types/RPCError { // io.modelconte
             final fun <get-UNSUPPORTED_PROTOCOL_VERSION>(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/RPCError.ErrorCode.UNSUPPORTED_PROTOCOL_VERSION.<get-UNSUPPORTED_PROTOCOL_VERSION>|<get-UNSUPPORTED_PROTOCOL_VERSION>(){}[0]
         final const val URL_ELICITATION_REQUIRED // io.modelcontextprotocol.kotlin.sdk.types/RPCError.ErrorCode.URL_ELICITATION_REQUIRED|{}URL_ELICITATION_REQUIRED[0]
             final fun <get-URL_ELICITATION_REQUIRED>(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/RPCError.ErrorCode.URL_ELICITATION_REQUIRED.<get-URL_ELICITATION_REQUIRED>|<get-URL_ELICITATION_REQUIRED>(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestParams){}[0]
+
+    final val method // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.method|{}method[0]
+        final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.method.<get-method>|<get-method>(){}[0]
+    final val params // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.params|{}params[0]
+        final fun <get-params>(): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.component1|component1(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams = ...): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestParams){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest> { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequest.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams|null[0]
+    constructor <init>(kotlin/String, kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.<init>|<init>(kotlin.String;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+
+    final val cursor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.cursor|{}cursor[0]
+        final fun <get-cursor>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.cursor.<get-cursor>|<get-cursor>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.meta.<get-meta>|<get-meta>(){}[0]
+    final val uri // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.uri|{}uri[0]
+        final fun <get-uri>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.uri.<get-uri>|<get-uri>(){}[0]
+
+    final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.component2|component2(){}[0]
+    final fun component3(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.copy|copy(kotlin.String;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams> { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestParams){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryRequestParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult : io.modelcontextprotocol.kotlin.sdk.types/CacheableResult, io.modelcontextprotocol.kotlin.sdk.types/PaginatedResult, io.modelcontextprotocol.kotlin.sdk.types/ServerResult { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult|null[0]
+    constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Resource>, kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Resource>;kotlin.String?;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+
+    final val cacheScope // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.cacheScope|{}cacheScope[0]
+        final fun <get-cacheScope>(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.cacheScope.<get-cacheScope>|<get-cacheScope>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.meta.<get-meta>|<get-meta>(){}[0]
+    final val nextCursor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.nextCursor|{}nextCursor[0]
+        final fun <get-nextCursor>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.nextCursor.<get-nextCursor>|<get-nextCursor>(){}[0]
+    final val resources // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.resources|{}resources[0]
+        final fun <get-resources>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Resource> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.resources.<get-resources>|<get-resources>(){}[0]
+    final val resultType // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.resultType|{}resultType[0]
+        final fun <get-resultType>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.resultType.<get-resultType>|<get-resultType>(){}[0]
+    final val ttlMs // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.ttlMs|{}ttlMs[0]
+        final fun <get-ttlMs>(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.ttlMs.<get-ttlMs>|<get-ttlMs>(){}[0]
+
+    final fun component1(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Resource> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component2|component2(){}[0]
+    final fun component3(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component3|component3(){}[0]
+    final fun component4(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component4|component4(){}[0]
+    final fun component5(): io.modelcontextprotocol.kotlin.sdk.types/CacheScope // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component5|component5(){}[0]
+    final fun component6(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.component6|component6(){}[0]
+    final fun copy(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Resource> = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., io.modelcontextprotocol.kotlin.sdk.types/CacheScope = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.copy|copy(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Resource>;kotlin.String?;kotlin.String;kotlin.Long;io.modelcontextprotocol.kotlin.sdk.types.CacheScope;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult> { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult> // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceDirectoryResult.Companion.serializer|serializer(){}[0]
     }
 }
 
@@ -5130,6 +5430,73 @@ final class io.modelcontextprotocol.kotlin.sdk.types/SetLevelRequestParams : io.
         final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/SetLevelRequestParams.Companion.$childSerializers|{}$childSerializers[0]
 
         final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SetLevelRequestParams> // io.modelcontextprotocol.kotlin.sdk.types/SetLevelRequestParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/Skill : io.modelcontextprotocol.kotlin.sdk.types/WithMeta { // io.modelcontextprotocol.kotlin.sdk.types/Skill|null[0]
+    constructor <init>(kotlin/String, kotlinx.serialization.json/JsonObject, io.modelcontextprotocol.kotlin.sdk.types/SkillResources, kotlinx.serialization.json/JsonObject? = ...) // io.modelcontextprotocol.kotlin.sdk.types/Skill.<init>|<init>(kotlin.String;kotlinx.serialization.json.JsonObject;io.modelcontextprotocol.kotlin.sdk.types.SkillResources;kotlinx.serialization.json.JsonObject?){}[0]
+
+    final val frontmatter // io.modelcontextprotocol.kotlin.sdk.types/Skill.frontmatter|{}frontmatter[0]
+        final fun <get-frontmatter>(): kotlinx.serialization.json/JsonObject // io.modelcontextprotocol.kotlin.sdk.types/Skill.frontmatter.<get-frontmatter>|<get-frontmatter>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/Skill.meta|{}meta[0]
+        final fun <get-meta>(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/Skill.meta.<get-meta>|<get-meta>(){}[0]
+    final val resources // io.modelcontextprotocol.kotlin.sdk.types/Skill.resources|{}resources[0]
+        final fun <get-resources>(): io.modelcontextprotocol.kotlin.sdk.types/SkillResources // io.modelcontextprotocol.kotlin.sdk.types/Skill.resources.<get-resources>|<get-resources>(){}[0]
+    final val uri // io.modelcontextprotocol.kotlin.sdk.types/Skill.uri|{}uri[0]
+        final fun <get-uri>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/Skill.uri.<get-uri>|<get-uri>(){}[0]
+
+    final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/Skill.component1|component1(){}[0]
+    final fun component2(): kotlinx.serialization.json/JsonObject // io.modelcontextprotocol.kotlin.sdk.types/Skill.component2|component2(){}[0]
+    final fun component3(): io.modelcontextprotocol.kotlin.sdk.types/SkillResources // io.modelcontextprotocol.kotlin.sdk.types/Skill.component3|component3(){}[0]
+    final fun component4(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/Skill.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlinx.serialization.json/JsonObject = ..., io.modelcontextprotocol.kotlin.sdk.types/SkillResources = ..., kotlinx.serialization.json/JsonObject? = ...): io.modelcontextprotocol.kotlin.sdk.types/Skill // io.modelcontextprotocol.kotlin.sdk.types/Skill.copy|copy(kotlin.String;kotlinx.serialization.json.JsonObject;io.modelcontextprotocol.kotlin.sdk.types.SkillResources;kotlinx.serialization.json.JsonObject?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/Skill.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/Skill.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/Skill.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/Skill> { // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/Skill // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/Skill) // io.modelcontextprotocol.kotlin.sdk.types/Skill.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.Skill){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/Skill.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/Skill> // io.modelcontextprotocol.kotlin.sdk.types/Skill.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/SkillResource { // io.modelcontextprotocol.kotlin.sdk.types/SkillResource|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Long) // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long){}[0]
+
+    final val digest // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.digest|{}digest[0]
+        final fun <get-digest>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.digest.<get-digest>|<get-digest>(){}[0]
+    final val size // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.size.<get-size>|<get-size>(){}[0]
+    final val uri // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.uri|{}uri[0]
+        final fun <get-uri>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.uri.<get-uri>|<get-uri>(){}[0]
+
+    final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long = ...): io.modelcontextprotocol.kotlin.sdk.types/SkillResource // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.copy|copy(kotlin.String;kotlin.String;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SkillResource> { // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SkillResource // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SkillResource) // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SkillResource){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SkillResource> // io.modelcontextprotocol.kotlin.sdk.types/SkillResource.Companion.serializer|serializer(){}[0]
     }
 }
 
@@ -6463,6 +6830,8 @@ final const val io.modelcontextprotocol.kotlin.sdk.types/RELATED_TASK_META_KEY /
     final fun <get-RELATED_TASK_META_KEY>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/RELATED_TASK_META_KEY.<get-RELATED_TASK_META_KEY>|<get-RELATED_TASK_META_KEY>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk.types/SERVER_INFO_META_KEY // io.modelcontextprotocol.kotlin.sdk.types/SERVER_INFO_META_KEY|{}SERVER_INFO_META_KEY[0]
     final fun <get-SERVER_INFO_META_KEY>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SERVER_INFO_META_KEY.<get-SERVER_INFO_META_KEY>|<get-SERVER_INFO_META_KEY>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID // io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID|{}SKILLS_EXTENSION_ID[0]
+    final fun <get-SKILLS_EXTENSION_ID>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID.<get-SKILLS_EXTENSION_ID>|<get-SKILLS_EXTENSION_ID>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk/LIB_VERSION // io.modelcontextprotocol.kotlin.sdk/LIB_VERSION|{}LIB_VERSION[0]
     final fun <get-LIB_VERSION>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk/LIB_VERSION.<get-LIB_VERSION>|<get-LIB_VERSION>(){}[0]
 

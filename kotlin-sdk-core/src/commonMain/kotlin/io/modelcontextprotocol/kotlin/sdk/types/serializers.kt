@@ -297,6 +297,9 @@ private val clientRequestDeserializers: Map<String, DeserializationStrategy<Clie
         Method.Defined.TasksResult.value to GetTaskPayloadRequest.serializer(),
         Method.Defined.TasksList.value to ListTasksRequest.serializer(),
         Method.Defined.TasksCancel.value to CancelTaskRequest.serializer(),
+        Method.Defined.SkillsList.value to ListSkillsRequest.serializer(),
+        Method.Defined.SkillsGet.value to GetSkillRequest.serializer(),
+        Method.Defined.ResourcesDirectoryRead.value to ReadResourceDirectoryRequest.serializer(),
     )
 }
 
@@ -507,6 +510,22 @@ internal object RequestResultPolymorphicSerializer :
             ?: selectEmptyResult(element)
             ?: selectUnrecognizedResult(element)
             ?: CustomResultSerializer
+}
+
+@OptIn(ExperimentalMcpApi::class)
+private val resultDeserializersByMethod: Map<String, DeserializationStrategy<RequestResult>> by lazy {
+    mapOf(
+        Method.Defined.SkillsList.value to ListSkillsResult.serializer(),
+        Method.Defined.SkillsGet.value to GetSkillResult.serializer(),
+        Method.Defined.ResourcesDirectoryRead.value to ReadResourceDirectoryResult.serializer(),
+    )
+}
+
+internal fun RequestResult.decodedFor(method: Method): RequestResult {
+    val deserializer = resultDeserializersByMethod[method.value] ?: return this
+    val json = (this as? CustomResult)?.json
+        ?: McpJson.encodeToJsonElement(RequestResultPolymorphicSerializer, this).jsonObject
+    return McpJson.decodeFromJsonElement(deserializer, json)
 }
 
 /**

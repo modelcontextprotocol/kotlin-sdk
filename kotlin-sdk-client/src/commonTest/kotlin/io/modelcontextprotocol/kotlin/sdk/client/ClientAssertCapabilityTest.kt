@@ -2,9 +2,12 @@ package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -13,6 +16,7 @@ import kotlin.test.Test
  * Tests for the protected capability checks of [Client], exposed through [TestClient].
  * Server capabilities are seeded through the `initialize` response of [MockTransport].
  */
+@OptIn(ExperimentalMcpApi::class)
 class ClientAssertCapabilityTest {
 
     @Test
@@ -82,6 +86,26 @@ class ClientAssertCapabilityTest {
         shouldThrow<IllegalStateException> {
             client.exposedAssertCapabilityForMethod(Method.Defined.CompletionComplete)
         }.message shouldContain "Server does not support completions"
+    }
+
+    @Test
+    fun `SkillsGet throws when server has no skills extension`() = runTest {
+        val client = newTestClient(serverCapabilities = ServerCapabilities())
+
+        shouldThrow<IllegalStateException> {
+            client.exposedAssertCapabilityForMethod(Method.Defined.SkillsGet)
+        }.message shouldContain "Server does not support skills"
+    }
+
+    @Test
+    fun `ResourcesDirectoryRead throws when server skills extension has no directoryRead`() = runTest {
+        val client = newTestClient(
+            serverCapabilities = ServerCapabilities(extensions = mapOf(SKILLS_EXTENSION_ID to EmptyJsonObject)),
+        )
+
+        shouldThrow<IllegalStateException> {
+            client.exposedAssertCapabilityForMethod(Method.Defined.ResourcesDirectoryRead)
+        }.message shouldContain "Server does not support directory reads"
     }
 
     private suspend fun newTestClient(

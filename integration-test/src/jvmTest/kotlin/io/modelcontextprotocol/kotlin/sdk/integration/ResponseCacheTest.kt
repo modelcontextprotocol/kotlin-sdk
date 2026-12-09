@@ -16,20 +16,36 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
 import io.modelcontextprotocol.kotlin.sdk.testing.ChannelTransport
 import io.modelcontextprotocol.kotlin.sdk.types.CacheScope
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequest
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.Skill
+import io.modelcontextprotocol.kotlin.sdk.types.SkillResources
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.time.Clock
@@ -101,6 +117,71 @@ class ResponseCacheTest {
 
         fixture.listCalls.get() shouldBe 2
         fixture.client.close()
+    }
+
+    @Test
+    fun `a resources list-changed notification stales the cached skills results`() = runBlocking {
+        val server = Server(
+            serverInfo = Implementation("cache-server", "1.0"),
+            options = ServerOptions(
+                capabilities = ServerCapabilities(
+                    resources = ServerCapabilities.Resources(listChanged = true),
+                    extensions = mapOf(SKILLS_EXTENSION_ID to buildJsonObject { put("directoryRead", true) }),
+                ),
+            ),
+        )
+        val client = cachingClient(InMemoryResponseCacheStore())
+        val skill = Skill(
+            uri = "skill://refunds/SKILL.md",
+            frontmatter = buildJsonObject {
+                put("name", "refunds")
+                put("description", "Handle refunds")
+            },
+            resources = SkillResources.Dynamic,
+        )
+        val fetches = AtomicInteger()
+        val (clientTransport, serverTransport) = ChannelTransport.createLinkedPair()
+        coroutineScope {
+            launch {
+                val session = server.createSession(serverTransport)
+                session.setRequestHandler<ListSkillsRequest>(Method.Defined.SkillsList) { _, _ ->
+                    fetches.incrementAndGet()
+                    ListSkillsResult(skills = listOf(skill), ttlMs = 60_000)
+                }
+                session.setRequestHandler<GetSkillRequest>(Method.Defined.SkillsGet) { _, _ ->
+                    fetches.incrementAndGet()
+                    GetSkillResult(skill = skill, ttlMs = 60_000)
+                }
+                session.setRequestHandler<ReadResourceDirectoryRequest>(Method.Defined.ResourcesDirectoryRead) { _, _ ->
+                    fetches.incrementAndGet()
+                    ReadResourceDirectoryResult(resources = emptyList(), ttlMs = 60_000)
+                }
+            }
+            launch { client.connect(clientTransport) }
+        }
+        val announced = CompletableDeferred<Unit>()
+        client.setNotificationHandler<ResourceListChangedNotification>(
+            Method.Defined.NotificationsResourcesListChanged,
+        ) {
+            announced.complete(Unit)
+            CompletableDeferred(Unit)
+        }
+
+        suspend fun readSkills() {
+            client.listSkills()
+            client.getSkill(GetSkillRequest(GetSkillRequestParams(skill.uri)))
+            client.readResourceDirectory(
+                ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds")),
+            )
+        }
+        readSkills()
+        readSkills()
+        fetches.get() shouldBe 3
+        server.addResource("test://notes", "Notes", "Notes") { ReadResourceResult(emptyList()) }
+        withTimeout(5.seconds) { announced.await() }
+        readSkills()
+        fetches.get() shouldBe 6
+        client.close()
     }
 
     @Test

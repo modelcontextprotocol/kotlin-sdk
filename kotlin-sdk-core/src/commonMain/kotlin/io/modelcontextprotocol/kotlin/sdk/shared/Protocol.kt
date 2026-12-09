@@ -37,6 +37,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.UnsupportedProtocolVersionData
 import io.modelcontextprotocol.kotlin.sdk.types.WireResult
 import io.modelcontextprotocol.kotlin.sdk.types.checkInboundResult
+import io.modelcontextprotocol.kotlin.sdk.types.decodedFor
 import io.modelcontextprotocol.kotlin.sdk.types.encodeOutboundResult
 import io.modelcontextprotocol.kotlin.sdk.types.fromJSON
 import io.modelcontextprotocol.kotlin.sdk.types.isAvailableIn
@@ -1123,7 +1124,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 }
 
                 try {
-                    val value = response!!.result
+                    val value = response!!.result.decodedFor(request.method)
                     if (value is CustomResult) {
                         throw SerializationException(
                             "Cannot determine RequestResult type from JSON: ${value.json.keys}",
