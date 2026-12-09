@@ -109,6 +109,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
@@ -1015,6 +1016,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
     ): R = coroutineScope {
         val subscription = ClientSubscription()
         val stream = launch(start = CoroutineStart.UNDISPATCHED) {
+            subscription.stream = coroutineContext.job
             var failure: Exception? = null
             try {
                 request<EmptyResult>(

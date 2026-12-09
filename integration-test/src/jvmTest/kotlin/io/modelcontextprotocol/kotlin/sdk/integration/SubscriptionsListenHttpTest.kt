@@ -100,17 +100,17 @@ class SubscriptionsListenHttpTest {
     }
 
     @Test
-    fun `closing the client fails the notifications and frees the server`(): Unit = runBlocking(Dispatchers.IO) {
+    fun `closing the client frees the server and fails the notifications`(): Unit = runBlocking(Dispatchers.IO) {
         withListening { mcpServer, client ->
             val failure = withTimeout(5.seconds) {
                 client.listen(SubscriptionFilter(toolsListChanged = true)) {
-                    launch { client.close() }
+                    client.close()
+                    eventually(5.seconds) { mcpServer.sessions.shouldBeEmpty() }
                     shouldThrow<McpException> { notifications.collect {} }
                 }
             }
 
             failure.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
-            eventually(5.seconds) { mcpServer.sessions.shouldBeEmpty() }
         }
     }
 

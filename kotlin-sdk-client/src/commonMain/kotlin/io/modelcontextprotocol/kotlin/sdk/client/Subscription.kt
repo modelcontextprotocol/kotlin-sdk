@@ -10,6 +10,7 @@ import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
@@ -38,6 +39,9 @@ public interface Subscription {
 internal class ClientSubscription : Subscription {
     @Volatile
     var requestId: RequestId? = null
+
+    @Volatile
+    var stream: Job? = null
     val acknowledged = CompletableDeferred<SubscriptionFilter>()
     private val buffer = Channel<ServerNotification>(Channel.UNLIMITED)
     private val waiting = atomic(persistentSetOf<ServerNotification>())
@@ -50,7 +54,9 @@ internal class ClientSubscription : Subscription {
         buffer.receiveAsFlow().onEach { notification -> waiting.update { it.removing(notification) } }
 
     fun deliver(notification: ServerNotification) {
-        val waitingBefore = waiting.getAndUpdate { it.adding(notification) }
+        val waitingBefore = waiting.getAndUpdate {
+            if (it.size < MAX_UNCONSUMED_NOTIFICATIONS) it.adding(notification) else it
+        }
         if (notification in waitingBefore) return
         if (waitingBefore.size < MAX_UNCONSUMED_NOTIFICATIONS) {
             buffer.trySend(notification)
@@ -65,7 +71,13 @@ internal class ClientSubscription : Subscription {
     }
 
     fun end(cause: Throwable?) {
-        if (cause == null) acknowledged.complete(SubscriptionFilter()) else acknowledged.completeExceptionally(cause)
+        acknowledged.completeExceptionally(
+            cause ?: McpException(
+                code = RPCError.ErrorCode.CONNECTION_CLOSED,
+                message = "The server ended subscriptions/listen before acknowledging it",
+            ),
+        )
         buffer.close(cause)
+        stream?.cancel()
     }
 }

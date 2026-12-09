@@ -1,6 +1,8 @@
 package io.modelcontextprotocol.kotlin.sdk.integration
 
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
@@ -147,6 +149,21 @@ class SubscriptionsListenTest {
     }
 
     @Test
+    fun `a stream the server ends before acknowledging fails listen`(): Unit = runBlocking {
+        val peer = ScriptedServer(acknowledge = false) { id ->
+            listOf(JSONRPCResponse(id = id, result = EmptyResult(resultType = COMPLETE_RESULT_TYPE)))
+        }
+        val client = peer.connectClient()
+
+        val failure = shouldThrow<McpException> {
+            client.listen(SubscriptionFilter(toolsListChanged = true)) { error("ran without an acknowledgement") }
+        }
+
+        failure.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+        client.close()
+    }
+
+    @Test
     fun `identical notifications waiting to be collected arrive once`(): Unit = runBlocking {
         val peer = ScriptedServer { id ->
             List(3) { tagged(Method.Defined.NotificationsToolsListChanged, id) } +
@@ -166,6 +183,35 @@ class SubscriptionsListenTest {
             Method.Defined.NotificationsToolsListChanged,
             Method.Defined.NotificationsPromptsListChanged,
         )
+        client.close()
+    }
+
+    @Test
+    fun `a stream flooded past what the client collects is cancelled`(): Unit = runBlocking {
+        val peer = ScriptedServer { id ->
+            List(1025) { n ->
+                JSONRPCNotification(
+                    method = Method.Defined.NotificationsResourcesUpdated.value,
+                    params = buildJsonObject {
+                        put("uri", "file:///$n")
+                        put("_meta", subscriptionMeta(id))
+                    },
+                )
+            }
+        }
+        val client = peer.connectClient()
+
+        val failure = withTimeout(5.seconds) {
+            client.listen(SubscriptionFilter(resourceSubscriptions = listOf("file:///0"))) {
+                eventually(5.seconds) {
+                    peer.received().filterIsInstance<JSONRPCNotification>().map { it.method } shouldContain
+                        Method.Defined.NotificationsCancelled.value
+                }
+                shouldThrow<McpException> { notifications.collect {} }
+            }
+        }
+
+        failure.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
         client.close()
     }
 

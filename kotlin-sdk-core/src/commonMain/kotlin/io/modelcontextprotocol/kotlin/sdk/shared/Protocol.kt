@@ -1161,7 +1161,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             _responseHandlers.update { current -> current.removing(jsonRpcRequestId) }
             _progressHandlers.update { current -> current.removing(jsonRpcRequestId) }
 
-            if (notifyPeer) {
+            if (notifyPeer && connectionRef.value === connection) {
                 val notification = CancelledNotification(
                     params = CancelledNotificationParams(
                         requestId = jsonRpcRequestId,

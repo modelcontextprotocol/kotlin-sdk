@@ -26,8 +26,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
+
+private val SUBSCRIPTION_CLOSE_TIMEOUT: Duration = 1.seconds
 
 /**
  * Represents an event for the notification service.
@@ -390,7 +395,8 @@ internal class FeatureNotificationService(
         closed.value = true
         val streams = listenSubscriptions.value
         streams.forEach { it.end() }
-        streams.forEach { it.job.join() }
+        withTimeoutOrNull(SUBSCRIPTION_CLOSE_TIMEOUT) { streams.forEach { it.job.join() } }
+            ?: logger.warn { "Listen streams did not end within $SUBSCRIPTION_CLOSE_TIMEOUT" }
 
         // Making sure all emitting jobs are completed
         emitJobs.value.joinAll()
