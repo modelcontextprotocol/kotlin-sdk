@@ -27,13 +27,4 @@ class SkillsTest {
             shouldThrow<SerializationException> { McpJson.decodeFromString<SkillResources>(wire) }
         }
     }
-
-    @Test
-    fun `skills list and get results should read back through ServerResult`() {
-        val skill = Skill("skill://a/SKILL.md", EmptyJsonObject, SkillResources.Dynamic)
-
-        listOf(ListSkillsResult(listOf(skill)), GetSkillResult(skill)).forEach { result ->
-            McpJson.decodeFromString<ServerResult>(McpJson.encodeToString<ServerResult>(result)) shouldBe result
-        }
-    }
 }

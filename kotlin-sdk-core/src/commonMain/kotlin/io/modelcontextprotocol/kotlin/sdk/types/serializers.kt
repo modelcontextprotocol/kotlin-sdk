@@ -494,8 +494,6 @@ private fun selectServerResultDeserializer(element: JsonElement): Deserializatio
         "task" in jsonObject -> CreateTaskResult.serializer()
         "tasks" in jsonObject -> ListTasksResult.serializer()
         "taskId" in jsonObject -> GetTaskResult.serializer()
-        "skills" in jsonObject -> ListSkillsResult.serializer()
-        "skill" in jsonObject -> GetSkillResult.serializer()
         else -> null
     }
 }
@@ -519,10 +517,19 @@ internal object RequestResultPolymorphicSerializer :
 @InternalMcpApi
 @OptIn(ExperimentalMcpApi::class)
 public fun RequestResult.decodedFor(method: String): RequestResult {
-    if (method != Method.Defined.ResourcesDirectoryRead.value || this is ReadResourceDirectoryResult) return this
+    val deserializer: DeserializationStrategy<RequestResult> = when {
+        method == Method.Defined.SkillsList.value && this !is ListSkillsResult -> ListSkillsResult.serializer()
+
+        method == Method.Defined.SkillsGet.value && this !is GetSkillResult -> GetSkillResult.serializer()
+
+        method == Method.Defined.ResourcesDirectoryRead.value && this !is ReadResourceDirectoryResult ->
+            ReadResourceDirectoryResult.serializer()
+
+        else -> return this
+    }
     val json = (this as? CustomResult)?.json
         ?: McpJson.encodeToJsonElement(RequestResultPolymorphicSerializer, this).jsonObject
-    return McpJson.decodeFromJsonElement(ReadResourceDirectoryResult.serializer(), json)
+    return McpJson.decodeFromJsonElement(deserializer, json)
 }
 
 /**
