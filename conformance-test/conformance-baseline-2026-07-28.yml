@@ -1,0 +1,39 @@
+# Expected failures at protocol version 2026-07-28 (server-modern, client-modern).
+# Separate from conformance-baseline.yml: a scenario can pass at one version and fail at another.
+server:
+  # SEP-2575 subscriptions/listen
+  - server-stateless:sep-2575-server-sends-subscription-ack
+  - server-stateless:sep-2575-server-tags-subscription-id
+  - server-stateless:sep-2575-server-honors-notification-filter
+  - server-stateless:sep-2575-server-sends-tools-list-changed-on-subscription
+  - server-stateless:sep-2575-server-sends-prompts-list-changed-on-subscription
+  # SEP-2106 JSON Schema keywords
+  - json-schema-2020-12:json-schema-2020-12-additionalProperties
+  - json-schema-2020-12:sep-2106-composition-keywords-preserved
+  - json-schema-2020-12:sep-2106-conditional-keywords-preserved
+  # SEP-2243 Mcp-Param-* headers
+  - http-custom-header-server-validation
+  # SEP-2322 multi round-trip requests
+  - input-required-result-basic-elicitation
+  - input-required-result-basic-sampling
+  - input-required-result-basic-list-roots
+  - input-required-result-request-state
+  - input-required-result-multiple-input-requests
+  - input-required-result-multi-round
+  - input-required-result-non-tool-request
+  - input-required-result-result-type
+  - input-required-result-tampered-state
+  - input-required-result-capability-check
+  - input-required-result-ignore-extra-params
+  - input-required-result-missing-input-response
+
+client:
+  # SEP-2322 multi round-trip requests
+  - sep-2322-client-request-state
+  # SEP-2243 x-mcp-header
+  - http-custom-headers
+  - http-invalid-tool-headers
+  # SEP-2106 JSON Schema keywords
+  - json-schema-2020-12-preservation:json-schema-2020-12-client-additionalProperties-preserved
+  - json-schema-2020-12-preservation:sep-2106-client-composition-keywords-preserved
+  - json-schema-2020-12-preservation:sep-2106-client-conditional-keywords-preserved

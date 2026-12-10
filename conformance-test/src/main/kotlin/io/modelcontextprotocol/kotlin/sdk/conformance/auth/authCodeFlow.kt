@@ -7,9 +7,11 @@ import io.ktor.client.plugins.plugin
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.conformance.versionNegotiationForRun
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
@@ -18,6 +20,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
 
+@OptIn(ExperimentalMcpApi::class)
 internal suspend fun runAuthClient(serverUrl: String) {
     val httpClient = HttpClient(CIO) {
         install(SSE)
@@ -26,9 +29,10 @@ internal suspend fun runAuthClient(serverUrl: String) {
 
     var accessToken: String? = null
     var authAttempts = 0
-    // Cache discovery and credentials across retries
+    // A 401 repeats discovery: the server may have moved to another authorization server.
     var cachedDiscovery: DiscoveryResult? = null
-    var cachedCredentials: ClientCredentials? = null
+    val credentialsByIssuer = mutableMapOf<String?, ClientCredentials>()
+    var requestedScope: String? = null
 
     httpClient.plugin(HttpSend).intercept { request ->
         // Add existing token if available
@@ -49,12 +53,11 @@ internal suspend fun runAuthClient(serverUrl: String) {
         if ((needsAuth || needsStepUp) && authAttempts < 3) {
             authAttempts++
 
-            // Discover metadata (cache across retries)
-            if (cachedDiscovery == null) {
-                val resourceMetadataUrl = extractParam(wwwAuth, "resource_metadata")
-                cachedDiscovery = discoverOAuthMetadata(httpClient, serverUrl, resourceMetadataUrl)
-            }
-            val discovery: DiscoveryResult = cachedDiscovery
+            // Otherwise the interceptor sends the rejected token to the authorization server.
+            if (needsAuth) accessToken = null
+            val discovery = cachedDiscovery.takeUnless { needsAuth }
+                ?: discoverOAuthMetadata(httpClient, serverUrl, extractParam(wwwAuth, "resource_metadata"))
+            cachedDiscovery = discovery
 
             // Validate PRM resource matches server URL (RFC 8707)
             val discoveredResource = discovery.resourceUrl
@@ -83,19 +86,18 @@ internal suspend fun runAuthClient(serverUrl: String) {
             // Verify PKCE support
             verifyPkceSupport(metadata)
 
-            // Resolve client credentials (cache across retries)
-            if (cachedCredentials == null) {
-                cachedCredentials = resolveClientCredentials(httpClient, metadata)
+            val creds = credentialsByIssuer.getOrPut(metadata["issuer"]?.jsonPrimitive?.content) {
+                resolveClientCredentials(httpClient, metadata)
             }
-            val creds: ClientCredentials = cachedCredentials
 
             // Determine scope
             val scope = if (needsStepUp) {
-                stepUpScope
+                unionScopes(requestedScope, stepUpScope)
             } else {
                 val wwwAuthScope = extractParam(wwwAuth, "scope")
                 selectScope(wwwAuthScope, discovery.scopesSupported)
             }
+            requestedScope = scope
 
             // PKCE
             val codeVerifier = generateCodeVerifier()
@@ -116,7 +118,7 @@ internal suspend fun runAuthClient(serverUrl: String) {
             )
 
             // Follow the authorization redirect to get auth code
-            val authCode = followAuthorizationRedirect(httpClient, authUrl, CALLBACK_URL, state)
+            val authCode = followAuthorizationRedirect(httpClient, authUrl, CALLBACK_URL, state, metadata)
 
             // Exchange code for tokens
             accessToken = exchangeCodeForTokens(
@@ -144,7 +146,10 @@ internal suspend fun runAuthClient(serverUrl: String) {
         val transport = StreamableHttpClientTransport(client, serverUrl)
         val mcpClient = Client(
             clientInfo = Implementation("test-auth-client", "1.0.0"),
-            options = ClientOptions(capabilities = ClientCapabilities()),
+            options = ClientOptions(
+                capabilities = ClientCapabilities(),
+                versionNegotiation = versionNegotiationForRun(),
+            ),
         )
         mcpClient.connect(transport)
         mcpClient.listTools()
