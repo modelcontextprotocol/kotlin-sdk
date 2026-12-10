@@ -73,7 +73,7 @@ class OAuthFlow(
     suspend fun authorize(serverUrl: String, wwwAuthenticate: String?): String {
         val resourceMetadata = fetchResourceMetadata(serverUrl, wwwAuthenticate?.authParam("resource_metadata"))
         val resource = resourceMetadata["resource"]?.jsonPrimitive?.content ?: serverUrl
-        require(serverUrl.trimEnd('/').startsWith(resource.trimEnd('/'))) {
+        require(isSameOrParentResource(resource, serverUrl)) {
             "Protected resource metadata is for '$resource', not '$serverUrl'"
         }
 
@@ -95,7 +95,7 @@ class OAuthFlow(
         val scope = wwwAuthenticate?.authParam("scope")
             ?: resourceMetadata["scopes_supported"]?.jsonArray?.joinToString(" ") { it.jsonPrimitive.content }
 
-        LoopbackCallbackServer(callbackPort).use { callback ->
+        LoopbackCallbackServer.start(callbackPort).use { callback ->
             val redirectUri = callback.redirectUri
             val credentials = preRegistered
                 ?: registerClient(
@@ -217,6 +217,13 @@ private fun randomUrlSafeString(): String {
 private fun origin(url: String): String {
     val uri = URI(url)
     return "${uri.scheme}://${uri.host}${if (uri.port > 0) ":${uri.port}" else ""}"
+}
+
+/** Whether [resource] identifies the MCP server at [serverUrl] itself or a path above it. */
+internal fun isSameOrParentResource(resource: String, serverUrl: String): Boolean {
+    val parent = resource.trimEnd('/')
+    val server = serverUrl.trimEnd('/')
+    return server == parent || server.startsWith("$parent/")
 }
 
 /** Reads a parameter such as `resource_metadata="..."` from a `WWW-Authenticate: Bearer ...` header. */

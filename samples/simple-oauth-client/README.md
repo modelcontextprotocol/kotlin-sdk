@@ -18,16 +18,21 @@ When the server answers `401 Unauthorized`, the client:
 4. Opens the browser for sign-in with PKCE (`S256`) and a `state` check, and receives the
    authorization code on a loopback redirect URI (`http://127.0.0.1:<port>/callback`).
 5. Exchanges the code for an access token, bound to the server with the `resource` parameter
-   ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)), and retries the request with it.
+   ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)), and connects again with it.
 
 It then lists the server's tools and, optionally, calls one.
+
+Sign-in happens between the two connection attempts, not inside an MCP request: the SDK times out every
+request, `initialize` included, so waiting there for the user to finish in the browser would fail the
+connection. The MCP `HttpClient` also has no HTTP request timeout of its own, so tool calls that run or
+stream their results for longer than the Ktor engine default (15 seconds for CIO) are not cut off.
 
 | File                          | What it does                                                    |
 |-------------------------------|-----------------------------------------------------------------|
 | `OAuthFlow.kt`                | Discovery, registration, PKCE and the token exchange            |
 | `LoopbackCallbackServer.kt`   | Receives the authorization redirect on `127.0.0.1`              |
-| `AuthorizedClient.kt`         | Ktor `HttpClient` that adds the token and signs in on `401`     |
-| `main.kt`                     | Connects with `mcpStreamableHttp`, lists and calls tools        |
+| `AuthorizedClient.kt`         | Connects over Streamable HTTP, signing in when it gets a `401`  |
+| `main.kt`                     | Connects, lists and calls tools                                 |
 
 ## Prerequisites
 
@@ -59,7 +64,8 @@ server's tools. Pass a tool name as a second argument to call it without argumen
 ## Tests
 
 `OAuthClientTest` runs the whole flow against an in-process MCP server guarded by a minimal
-authorization server:
+authorization server, including a sign-in slower than the SDK's request timeout and a tool call
+slower than the engine's request timeout (so the suite takes a couple of minutes):
 
 ```shell
 ./gradlew test
@@ -68,5 +74,6 @@ authorization server:
 ## Caveats
 
 This sample is intended **for demonstration only**. It keeps the access token in memory, does not
-refresh tokens, and does not persist client registrations. A production client should store tokens
-securely, use refresh tokens, and handle token expiry and scope step-up (`403 insufficient_scope`).
+refresh tokens, and does not persist client registrations, so requests fail with `401` once the token
+expires. A production client should store tokens securely, use refresh tokens, and handle token expiry
+and scope step-up (`403 insufficient_scope`).

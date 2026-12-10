@@ -21,14 +21,17 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import io.modelcontextprotocol.kotlin.sdk.client.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
+import io.modelcontextprotocol.kotlin.sdk.shared.DEFAULT_REQUEST_TIMEOUT
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -42,8 +45,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -77,18 +83,24 @@ class OAuthClientTest {
         server.stop(100, 1_000)
     }
 
-    private fun oauthFlow() = OAuthFlow(
-        httpClient = oauthHttp,
-        openBrowser = { url -> runBlocking { browser.get(url) } },
-        timeout = 10.seconds,
-    )
+    /**
+     * Plays the user: opens [url] in the "browser" after [signInDelay], without blocking the flow,
+     * like a real browser window would.
+     */
+    private fun CoroutineScope.signIn(url: String, signInDelay: Duration = Duration.ZERO) {
+        launch {
+            delay(signInDelay)
+            browser.get(url)
+        }
+    }
 
     @Test
     fun `should sign in and call a protected tool`(): Unit = runBlocking {
-        authorizedHttpClient(serverUrl, oauthFlow()).use { http ->
-            val client = http.mcpStreamableHttp(serverUrl)
+        val flow = OAuthFlow(httpClient = oauthHttp, openBrowser = { signIn(it) }, timeout = 10.seconds)
+        AuthorizedClient(serverUrl, flow).use { authorized ->
+            val client = authorized.connect()
             try {
-                assertEquals(listOf("whoami"), client.listTools().tools.map { it.name })
+                assertEquals(listOf("whoami", "slow"), client.listTools().tools.map { it.name })
 
                 val result = client.callTool(name = "whoami", arguments = emptyMap())
                 val text = assertIs<TextContent>(result.content.single()).text
@@ -106,13 +118,43 @@ class OAuthClientTest {
     }
 
     @Test
+    fun `should wait for a sign-in that takes longer than the request timeout`(): Unit = runBlocking {
+        val signInDelay = DEFAULT_REQUEST_TIMEOUT + 5.seconds
+        val flow = OAuthFlow(
+            httpClient = oauthHttp,
+            openBrowser = { signIn(it, signInDelay) },
+            timeout = signInDelay + 1.minutes,
+        )
+        AuthorizedClient(serverUrl, flow).use { authorized ->
+            val client = authorized.connect()
+            try {
+                val result = client.callTool(name = "whoami", arguments = emptyMap())
+                assertTrue(assertIs<TextContent>(result.content.single()).text.startsWith("client-"))
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    @Test
+    fun `should not time out a tool call that outlasts the engine request timeout`(): Unit = runBlocking {
+        val flow = OAuthFlow(httpClient = oauthHttp, openBrowser = { signIn(it) }, timeout = 10.seconds)
+        AuthorizedClient(serverUrl, flow).use { authorized ->
+            val client = authorized.connect()
+            try {
+                val result = client.callTool(name = "slow", arguments = emptyMap())
+                assertEquals("done", assertIs<TextContent>(result.content.single()).text)
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    @Test
     fun `should reject a callback with the wrong state`(): Unit = runBlocking {
         val flow = OAuthFlow(
             httpClient = oauthHttp,
-            openBrowser = { url ->
-                val tampered = URLBuilder(url).apply { parameters["state"] = "forged" }.buildString()
-                runBlocking { browser.get(tampered) }
-            },
+            openBrowser = { url -> signIn(URLBuilder(url).apply { parameters["state"] = "forged" }.buildString()) },
             timeout = 10.seconds,
         )
         val error = assertFailsWith<IllegalStateException> { flow.authorize(serverUrl, null) }
@@ -126,6 +168,15 @@ class OAuthClientTest {
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
         )
+    }
+
+    @Test
+    fun `should accept resource metadata only for the server or a parent path`() {
+        assertTrue(isSameOrParentResource("https://example.com/mcp", "https://example.com/mcp"))
+        assertTrue(isSameOrParentResource("https://example.com/", "https://example.com/mcp"))
+        assertTrue(isSameOrParentResource("https://example.com/mcp/", "https://example.com/mcp"))
+        assertFalse(isSameOrParentResource("https://example.com/mcp", "https://example.com/mcp2"))
+        assertFalse(isSameOrParentResource("https://example.com/other", "https://example.com/mcp"))
     }
 
     @Test
@@ -237,6 +288,11 @@ private class FakeAuthorizationServer {
             ).apply {
                 addTool(name = "whoami", description = "Returns the OAuth client that called the tool") {
                     CallToolResult(content = listOf(TextContent(clientId)))
+                }
+                // Outlasts the CIO engine's default 15-second request timeout.
+                addTool(name = "slow", description = "Answers after 20 seconds") {
+                    delay(20.seconds)
+                    CallToolResult(content = listOf(TextContent("done")))
                 }
             }
         }

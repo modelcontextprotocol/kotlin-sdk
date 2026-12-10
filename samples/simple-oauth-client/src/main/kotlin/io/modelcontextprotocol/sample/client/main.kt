@@ -2,7 +2,6 @@ package io.modelcontextprotocol.sample.client
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
-import io.modelcontextprotocol.kotlin.sdk.client.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.runBlocking
 import java.awt.Desktop
@@ -34,8 +33,8 @@ fun main(args: Array<String>): Unit = runBlocking {
             preRegistered = preRegistered,
             callbackPort = callbackPort,
         )
-        authorizedHttpClient(serverUrl, oauthFlow).use { http ->
-            val client = http.mcpStreamableHttp(serverUrl)
+        AuthorizedClient(serverUrl, oauthFlow).use { authorized ->
+            val client = authorized.connect()
             try {
                 val server = client.serverVersion
                 println("Connected to ${server?.name ?: "server"} ${server?.version.orEmpty()}".trim())
