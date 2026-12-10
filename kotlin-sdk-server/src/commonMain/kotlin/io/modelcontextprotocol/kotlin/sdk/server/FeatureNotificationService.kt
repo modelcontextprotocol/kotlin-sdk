@@ -342,19 +342,17 @@ internal class FeatureNotificationService(
         }
     }
 
-    internal fun openSubscription(session: ServerSession, subscription: ListenSubscription): Boolean {
+    internal fun openSubscription(subscription: ListenSubscription): Boolean {
         val before = listenSubscriptions.getAndUpdate { open ->
             if (open.size < maxOpenSubscriptions) open.adding(subscription) else open
         }
         if (before.size >= maxOpenSubscriptions) return false
-        session.listenSubscriptions.update { it.adding(subscription) }
         if (closed.value) subscription.end()
         return true
     }
 
-    internal fun closeSubscription(session: ServerSession, subscription: ListenSubscription) {
+    internal fun closeSubscription(subscription: ListenSubscription) {
         listenSubscriptions.update { it.removing(subscription) }
-        session.listenSubscriptions.update { it.removing(subscription) }
     }
 
     /** Emits a notification to all active sessions. */

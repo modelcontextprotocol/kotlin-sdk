@@ -164,6 +164,20 @@ class SubscriptionsListenTest {
     }
 
     @Test
+    fun `a stream completed right before the connection closes still ends gracefully`(): Unit = runBlocking {
+        val peer = ScriptedServer(closeAfterScript = true) { id ->
+            listOf(JSONRPCResponse(id = id, result = EmptyResult(resultType = COMPLETE_RESULT_TYPE)))
+        }
+        val client = peer.connectClient()
+
+        val delivered = withTimeout(5.seconds) {
+            client.listen(SubscriptionFilter(toolsListChanged = true)) { notifications.toList() }
+        }
+
+        delivered shouldBe emptyList()
+    }
+
+    @Test
     fun `identical notifications waiting to be collected arrive once`(): Unit = runBlocking {
         val peer = ScriptedServer { id ->
             List(3) { tagged(Method.Defined.NotificationsToolsListChanged, id) } +
@@ -218,6 +232,7 @@ class SubscriptionsListenTest {
     @OptIn(ExperimentalMcpApi::class)
     private class ScriptedServer(
         private val acknowledge: Boolean = true,
+        private val closeAfterScript: Boolean = false,
         private val script: (RequestId) -> List<JSONRPCMessage> = { emptyList() },
     ) {
         private val transport: InMemoryTransport
@@ -247,6 +262,7 @@ class SubscriptionsListenTest {
                     Method.Defined.SubscriptionsListen.value -> {
                         if (acknowledge) transport.send(acknowledgement(message.id))
                         script(message.id).forEach { transport.send(it) }
+                        if (closeAfterScript) transport.close()
                     }
                 }
             }

@@ -1022,9 +1022,10 @@ public open class Client(private val clientInfo: Implementation, options: Client
                 request<EmptyResult>(
                     SubscriptionsListenRequest(SubscriptionsListenRequestParams(notifications = filter)),
                     RequestOptions(timeout = Duration.INFINITE),
-                ) { id ->
+                ) { id, response ->
                     subscription.requestId = id
                     subscriptions.update { it.putting(id, subscription) }
+                    response.invokeOnCompletion { _ -> subscriptions.update { it.removing(id) } }
                 }
             } catch (e: CancellationException) {
                 throw e

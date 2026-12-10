@@ -1078,7 +1078,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     protected suspend fun <T : RequestResult> request(
         request: Request,
         options: RequestOptions?,
-        onSending: ((RequestId) -> Unit)?,
+        onSending: ((id: RequestId, response: Deferred<T>) -> Unit)?,
     ): T {
         logger.trace { "Sending request: ${request.method}" }
         val result = CompletableDeferred<T>()
@@ -1182,7 +1182,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
 
         val timeout = options?.timeout ?: DEFAULT_REQUEST_TIMEOUT
         try {
-            onSending?.invoke(jsonRpcRequestId)
+            onSending?.invoke(jsonRpcRequestId, result)
             val response = withTimeoutOrNull(timeout) {
                 logger.trace { "Sending request message with id: $jsonRpcRequestId" }
                 transport.send(jsonRpcRequest, options)

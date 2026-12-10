@@ -55,6 +55,25 @@ class SubscriptionsListenHttpTest {
     }
 
     @Test
+    fun `a change a tool handler announces reaches the stream`(): Unit = runBlocking(Dispatchers.IO) {
+        withListening { mcpServer, client ->
+            mcpServer.addTool("announce", "announces a change") {
+                sendToolListChanged()
+                CallToolResult(content = emptyList())
+            }
+
+            val received = withTimeout(5.seconds) {
+                client.listen(SubscriptionFilter(toolsListChanged = true)) {
+                    client.callTool("announce", emptyMap())
+                    notifications.first()
+                }
+            }
+
+            received.shouldBeInstanceOf<ToolListChangedNotification>()
+        }
+    }
+
+    @Test
     fun `closing the server ends the stream gracefully`(): Unit = runBlocking(Dispatchers.IO) {
         withListening { mcpServer, client ->
             val delivered = withTimeout(5.seconds) {

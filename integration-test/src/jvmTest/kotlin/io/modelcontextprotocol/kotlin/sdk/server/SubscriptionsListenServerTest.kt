@@ -123,32 +123,25 @@ class SubscriptionsListenServerTest {
     }
 
     @Test
-    fun `a session that skipped the handshake hears its own change only on its streams`(): Unit = runBlocking {
+    fun `a change a handler announces reaches streams opened on other sessions`(): Unit = runBlocking {
         val server = server(ALL_CHANGES)
         server.addTool("announce", "announces a change") {
             sendToolListChanged()
             CallToolResult(content = emptyList())
         }
-        val peer = server.rawPeer()
-        peer.send(listen(id = 7, filter = """{"toolsListChanged":true}"""))
-        peer.next().method shouldBe Method.Defined.NotificationsSubscriptionsAcknowledged.value
+        val listening = server.rawPeer()
+        listening.send(listen(id = 7, filter = """{"toolsListChanged":true}"""))
+        listening.next().method shouldBe Method.Defined.NotificationsSubscriptionsAcknowledged.value
 
-        peer.send(
+        server.rawPeer().send(
             """
                 {"jsonrpc":"2.0","id":8,"method":"tools/call",
                  "params":{"name":"announce","arguments":{},$ENVELOPE}}
             """.trimIndent(),
         )
 
-        val (responses, notifications) = listOf(peer.next(), peer.next()).partition { "id" in it }
-        responses.single()["id"] shouldBe JsonPrimitive(8)
-        notifications.single().toString() shouldEqualJson """
-            {"jsonrpc":"2.0","method":"notifications/tools/list_changed",
-             "params":{"_meta":{"$SUBSCRIPTION_ID_META_KEY":7}}}
-        """.trimIndent()
+        listening.next().method shouldBe Method.Defined.NotificationsToolsListChanged.value
         server.close()
-        peer.next()["id"] shouldBe JsonPrimitive(7)
-        peer.remaining() shouldBe emptyList()
     }
 
     private fun server(capabilities: ServerCapabilities) =

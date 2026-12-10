@@ -378,11 +378,7 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
     private val didHandshake: Boolean get() = session.protocolVersion != null
 
     private suspend fun sendChange(notification: ServerNotification) {
-        if (didHandshake) {
-            notification(notification)
-        } else {
-            session.listenSubscriptions.value.forEach { it.offer(notification) }
-        }
+        if (didHandshake) notification(notification) else session.broadcastChange(notification)
     }
 
     /** Whether a `logging/setLevel` the client issued on this connection admits [level]. */

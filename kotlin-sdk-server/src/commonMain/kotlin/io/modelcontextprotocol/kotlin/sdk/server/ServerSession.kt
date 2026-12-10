@@ -28,14 +28,13 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method.Defined
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequest
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
@@ -123,7 +122,7 @@ public open class ServerSession(
      */
     internal val currentLoggingLevel: AtomicRef<LoggingLevel?> = atomic(null)
 
-    internal val listenSubscriptions: AtomicRef<PersistentSet<ListenSubscription>> = atomic(persistentSetOf())
+    internal var broadcastChange: (ServerNotification) -> Unit = {}
 
     init {
         // Core protocol handlers
