@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.modelcontextprotocol.kotlin.sdk.types.BaseNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
@@ -13,7 +14,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
-import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.JsonObject
@@ -22,12 +23,13 @@ import kotlinx.serialization.json.encodeToJsonElement
 internal const val MAX_OPEN_SUBSCRIPTIONS: Int = 10_000
 
 internal class ListenSubscription(val honored: SubscriptionFilter, val job: Job) {
-    private val pending = atomic(persistentSetOf<ServerNotification>())
+    private val pending = atomic(persistentMapOf<Pair<Method, String?>, ServerNotification>())
     private val wakeup = Channel<Unit>(Channel.CONFLATED)
 
     fun offer(notification: ServerNotification) {
         if (!honored.accepts(notification)) return
-        pending.update { it.adding(notification) }
+        val key = notification.method to (notification as? ResourceUpdatedNotification)?.params?.uri
+        pending.update { it.putting(key, notification) }
         wakeup.trySend(Unit)
     }
 
@@ -38,7 +40,7 @@ internal class ListenSubscription(val honored: SubscriptionFilter, val job: Job)
     suspend fun forward(send: suspend (ServerNotification) -> Unit) {
         do {
             val open = wakeup.receiveCatching().isSuccess
-            pending.getAndSet(persistentSetOf()).forEach { send(it) }
+            pending.getAndSet(persistentMapOf()).values.forEach { send(it) }
         } while (open)
     }
 }
