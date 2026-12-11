@@ -22,7 +22,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.writeStringUtf8
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
@@ -50,6 +52,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 private const val URL = "http://localhost:8080/mcp"
 private const val SESSION_ID_HEADER = "mcp-session-id"
@@ -365,6 +368,30 @@ class StreamableHttpClientTransportTest {
 
         exception.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
         requests.map { it.method } shouldBe listOf(HttpMethod.Post)
+        transport.close()
+    }
+
+    @Test
+    fun `should return once the response arrives on a stream the server keeps open`() = runTest(timeout = 5.seconds) {
+        val body = ByteChannel()
+        body.writeStringUtf8(sseEvent(RESPONSE_DATA))
+        body.flush()
+        val transport = createTransport { data ->
+            if (data.method == HttpMethod.Post) {
+                respond(
+                    body,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+                )
+            } else {
+                respond("", HttpStatusCode.MethodNotAllowed)
+            }
+        }
+        transport.start()
+
+        transport.send(request)
+
+        messages.single().shouldBeInstanceOf<JSONRPCResponse>()
         transport.close()
     }
 

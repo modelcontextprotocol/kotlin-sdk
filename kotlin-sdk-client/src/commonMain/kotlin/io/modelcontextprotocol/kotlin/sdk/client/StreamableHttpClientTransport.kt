@@ -647,7 +647,7 @@ public class StreamableHttpClientTransport(
             }
         }
 
-        while (!channel.isClosedForRead) {
+        while (!receivedResponse && !channel.isClosedForRead) {
             // Bound each line so a server that streams a line without ever terminating it cannot
             // exhaust client memory; readUTF8Line returns null at the end of the stream.
             val line = try {
