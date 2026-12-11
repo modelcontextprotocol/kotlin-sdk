@@ -136,7 +136,7 @@ class ResponseCacheTest {
     fun `a tools list-changed notification stales the cached listing`() = runBlocking {
         val fixture = connect(ttlMs = 60_000)
         val announced = fixture.client.onToolListChanged()
-        val stream = listenForToolListChanges(fixture.client)
+        val stream = listenFor(fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         fixture.client.listTools()
         fixture.server.addTool(
@@ -201,6 +201,7 @@ class ResponseCacheTest {
             announced.complete(Unit)
             CompletableDeferred(Unit)
         }
+        val stream = listenFor(client, SubscriptionFilter(resourcesListChanged = true))
 
         val directory = ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds"))
 
@@ -216,13 +217,14 @@ class ResponseCacheTest {
         withTimeout(5.seconds) { announced.await() }
         readSkills()
         fetches.get() shouldBe 6
+        stream.cancelAndJoin()
         client.close()
     }
 
     @Test
     fun `a listing in flight when the list changes is not served after the change`() = runBlocking {
         val held = connectHoldingFirstListing()
-        val stream = listenForToolListChanges(held.fixture.client)
+        val stream = listenFor(held.fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         val inFlight = async { held.fixture.client.listTools() }
         held.changeListWhileFirstListingIsHeld()
@@ -239,7 +241,7 @@ class ResponseCacheTest {
         val store = InMemoryResponseCacheStore()
         val otherPartition = CacheKey(method = Method.Defined.ToolsList.value, partition = "other-client")
         val held = connectHoldingFirstListing(store)
-        val stream = listenForToolListChanges(held.fixture.client)
+        val stream = listenFor(held.fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         val inFlight = async { held.fixture.client.listTools() }
         held.changeListWhileFirstListingIsHeld()
@@ -485,10 +487,10 @@ class ResponseCacheTest {
         cacheScope = scope,
     )
 
-    private suspend fun CoroutineScope.listenForToolListChanges(client: Client): Job {
+    private suspend fun CoroutineScope.listenFor(client: Client, filter: SubscriptionFilter): Job {
         val acknowledged = CompletableDeferred<Unit>()
         val stream = launch {
-            client.listen(SubscriptionFilter(toolsListChanged = true)) {
+            client.listen(filter) {
                 acknowledged.complete(Unit)
                 notifications.collect {}
             }
