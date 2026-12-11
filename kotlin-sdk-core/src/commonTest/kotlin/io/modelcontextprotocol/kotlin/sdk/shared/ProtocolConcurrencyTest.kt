@@ -4,13 +4,17 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.types.CLIENT_CAPABILITIES_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
@@ -31,6 +35,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
@@ -295,6 +300,38 @@ class ProtocolConcurrencyTest {
         advanceUntilIdle()
         entered shouldBe 4
         responsesOn(transport) shouldHaveSize 5
+    }
+
+    @Test
+    @OptIn(ExperimentalMcpApi::class)
+    fun `an open subscriptions stream holds no execution permit yet stays in flight`() = runTest {
+        val (protocol, transport) = connected(maxConcurrentHandlers = 1, maxInFlightHandlers = 2)
+        protocol.fallbackRequestHandler = { request, _ ->
+            if (request.method != "test/fast") awaitCancellation()
+            EmptyResult()
+        }
+
+        transport.deliver(
+            JSONRPCRequest(
+                id = RequestId(1L),
+                method = Method.Defined.SubscriptionsListen.value,
+                params = buildJsonObject {
+                    putJsonObject("notifications") { put("toolsListChanged", true) }
+                    putJsonObject("_meta") {
+                        put(PROTOCOL_VERSION_META_KEY, LATEST_MODERN_VERSION)
+                        putJsonObject(CLIENT_CAPABILITIES_META_KEY) {}
+                    }
+                },
+            ),
+        )
+        transport.deliver(JSONRPCRequest(id = RequestId(2L), method = "test/fast"))
+        runCurrent()
+        responsesOn(transport).map { it.id } shouldBe listOf(RequestId(2L))
+
+        transport.deliver(JSONRPCRequest(id = RequestId(3L), method = "test/slow"))
+        transport.deliver(JSONRPCRequest(id = RequestId(4L), method = "test/fast"))
+        runCurrent()
+        errorsOn(transport).map { it.id } shouldBe listOf(RequestId(4L))
     }
 
     @Test

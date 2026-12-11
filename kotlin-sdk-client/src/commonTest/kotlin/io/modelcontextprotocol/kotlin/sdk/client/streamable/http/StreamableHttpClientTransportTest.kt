@@ -11,6 +11,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
@@ -20,7 +22,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.writeStringUtf8
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
@@ -48,6 +52,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 private const val URL = "http://localhost:8080/mcp"
 private const val SESSION_ID_HEADER = "mcp-session-id"
@@ -92,6 +97,19 @@ class StreamableHttpClientTransportTest {
         post.url.toString() shouldBe URL
         post.body.contentType shouldBe ContentType.Application.Json
         McpJson.decodeFromString<JSONRPCMessage>((post.body as TextContent).text) shouldBe message
+    }
+
+    @Test
+    fun `should lift the request timeout for requests only`() = runTest {
+        val transport = createTransport()
+
+        transport.start()
+        transport.send(request)
+        transport.send(JSONRPCNotification(method = "test"))
+        transport.close()
+
+        requests.map { it.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis } shouldBe
+            listOf(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, null)
     }
 
     @Test
@@ -321,11 +339,60 @@ class StreamableHttpClientTransportTest {
 
     @Test
     fun `should report inline SSE error events without failing the send`() = runTest {
-        sendWithInlineSse(sseEvent("event: error", "data: Something went wrong"))
+        sendWithInlineSse(sseEvent("event: error", "data: Something went wrong") + sseEvent(RESPONSE_DATA))
 
         errors.single().shouldBeInstanceOf<StreamableHttpError>().message shouldBe
             "Streamable HTTP error: Something went wrong"
-        messages.shouldBeEmpty()
+        messages.single().shouldBeInstanceOf<JSONRPCResponse>()
+    }
+
+    @Test
+    fun `should not resume a modern request whose event stream ends before the response`() = runTest {
+        val transport = createTransport { data ->
+            if (data.method == HttpMethod.Post) {
+                respond(
+                    ByteReadChannel(
+                        sseEvent("id: 1", """data: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"""),
+                    ),
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+                )
+            } else {
+                respond("", HttpStatusCode.MethodNotAllowed)
+            }
+        }
+        transport.start()
+
+        val exception =
+            shouldThrow<McpException> { transport.send(modernRequest("tools/list", JsonObject(emptyMap()))) }
+
+        exception.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+        requests.map { it.method } shouldBe listOf(HttpMethod.Post)
+        transport.close()
+    }
+
+    @Test
+    fun `should return once the response arrives on a stream the server keeps open`() = runTest(timeout = 5.seconds) {
+        val body = ByteChannel()
+        body.writeStringUtf8(sseEvent(RESPONSE_DATA))
+        body.flush()
+        val transport = createTransport { data ->
+            if (data.method == HttpMethod.Post) {
+                respond(
+                    body,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
+                )
+            } else {
+                respond("", HttpStatusCode.MethodNotAllowed)
+            }
+        }
+        transport.start()
+
+        transport.send(request)
+
+        messages.single().shouldBeInstanceOf<JSONRPCResponse>()
+        transport.close()
     }
 
     @Test
@@ -346,11 +413,11 @@ class StreamableHttpClientTransportTest {
         val part2 = """"method":"notifications/tools/list_changed"}"""
 
         sendWithInlineSse(
-            sseEvent("event: message", "data: $part1", "data: $part2"),
+            sseEvent("event: message", "data: $part1", "data: $part2") + sseEvent(RESPONSE_DATA),
             maxInlineSseEventSize = (part1 + part2).length,
         )
 
-        messages.single().shouldBeInstanceOf<JSONRPCNotification>().method shouldBe "notifications/tools/list_changed"
+        messages.first().shouldBeInstanceOf<JSONRPCNotification>().method shouldBe "notifications/tools/list_changed"
         errors.shouldBeEmpty()
     }
 
@@ -416,3 +483,5 @@ class StreamableHttpClientTransportTest {
 
     private fun sseEvent(vararg lines: String): String = lines.joinToString(separator = "\n", postfix = "\n\n")
 }
+
+private const val RESPONSE_DATA = """data: {"jsonrpc":"2.0","id":"req-1","result":{}}"""

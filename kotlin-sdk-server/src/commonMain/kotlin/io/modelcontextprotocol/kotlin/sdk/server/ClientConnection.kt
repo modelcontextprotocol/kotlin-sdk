@@ -175,6 +175,10 @@ public interface ClientConnection {
     /**
      * Sends a resource-updated notification to the client, indicating that a specific resource has changed.
      *
+     * Under protocol revision `2026-07-28` it reaches only the listen streams opened on this connection. Over
+     * Streamable HTTP every request is a connection of its own, so notify listeners there with the
+     * [Server.sendResourceUpdated] overload that takes no session ID.
+     *
      * @param notification Details of the updated resource.
      */
     public suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification)
@@ -330,22 +334,22 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
 
     override suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification) {
         logger.debug { "Sending resource updated notification for: ${notification.params.uri}" }
-        notification(notification)
+        sendChange(notification)
     }
 
     override suspend fun sendResourceListChanged() {
         logger.debug { "Sending resource list changed notification" }
-        notification(ResourceListChangedNotification())
+        sendChange(ResourceListChangedNotification())
     }
 
     override suspend fun sendToolListChanged() {
         logger.debug { "Sending tool list changed notification" }
-        notification(ToolListChangedNotification())
+        sendChange(ToolListChangedNotification())
     }
 
     override suspend fun sendPromptListChanged() {
         logger.debug { "Sending prompt list changed notification" }
-        notification(PromptListChangedNotification())
+        sendChange(PromptListChangedNotification())
     }
 
     override suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification) {
@@ -376,6 +380,17 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
     }
 
     private val didHandshake: Boolean get() = session.protocolVersion != null
+
+    private suspend fun sendChange(notification: ServerNotification) {
+        when {
+            didHandshake -> notification(notification)
+
+            notification is ResourceUpdatedNotification ->
+                session.listenSubscriptions.value.forEach { it.offer(notification) }
+
+            else -> session.offerToListenStreams(notification)
+        }
+    }
 
     /** Whether a `logging/setLevel` the client issued on this connection admits [level]. */
     private fun acceptedByLevelSetting(level: LoggingLevel): Boolean {

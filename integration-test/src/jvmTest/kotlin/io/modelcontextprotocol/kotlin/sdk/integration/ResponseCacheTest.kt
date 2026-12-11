@@ -38,12 +38,18 @@ import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.Skill
 import io.modelcontextprotocol.kotlin.sdk.types.SkillResources
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -103,9 +109,34 @@ class ResponseCacheTest {
     }
 
     @Test
+    fun `a listing re-fetched on a stream notification is not the one it staled`() = runBlocking {
+        val backing = InMemoryResponseCacheStore()
+        val slowlyInvalidatedStore = object : ResponseCacheStore by backing {
+            override suspend fun invalidate(method: String) {
+                delay(300)
+                backing.invalidate(method)
+            }
+        }
+        val fixture = connect(store = slowlyInvalidatedStore) { _, call ->
+            toolListing(name = if (call == 1) "before-change" else "after-change", ttlMs = 60_000)
+        }
+
+        val refetched = fixture.client.listen(SubscriptionFilter(toolsListChanged = true)) {
+            fixture.client.listTools()
+            fixture.server.sendToolListChanged()
+            notifications.first()
+            fixture.client.listTools().tools.single().name
+        }
+
+        refetched shouldBe "after-change"
+        fixture.client.close()
+    }
+
+    @Test
     fun `a tools list-changed notification stales the cached listing`() = runBlocking {
         val fixture = connect(ttlMs = 60_000)
         val announced = fixture.client.onToolListChanged()
+        val stream = listenFor(fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         fixture.client.listTools()
         fixture.server.addTool(
@@ -119,6 +150,7 @@ class ResponseCacheTest {
         fixture.client.listTools()
 
         fixture.listCalls.get() shouldBe 2
+        stream.cancelAndJoin()
         fixture.client.close()
     }
 
@@ -169,6 +201,7 @@ class ResponseCacheTest {
             announced.complete(Unit)
             CompletableDeferred(Unit)
         }
+        val stream = listenFor(client, SubscriptionFilter(resourcesListChanged = true))
 
         val directory = ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds"))
 
@@ -184,12 +217,14 @@ class ResponseCacheTest {
         withTimeout(5.seconds) { announced.await() }
         readSkills()
         fetches.get() shouldBe 6
+        stream.cancelAndJoin()
         client.close()
     }
 
     @Test
     fun `a listing in flight when the list changes is not served after the change`() = runBlocking {
         val held = connectHoldingFirstListing()
+        val stream = listenFor(held.fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         val inFlight = async { held.fixture.client.listTools() }
         held.changeListWhileFirstListingIsHeld()
@@ -197,6 +232,7 @@ class ResponseCacheTest {
         inFlight.await().tools.single().name shouldBe "before-change"
 
         held.fixture.client.listTools().tools.single().name shouldBe "after-change"
+        stream.cancelAndJoin()
         held.fixture.client.close()
     }
 
@@ -205,6 +241,7 @@ class ResponseCacheTest {
         val store = InMemoryResponseCacheStore()
         val otherPartition = CacheKey(method = Method.Defined.ToolsList.value, partition = "other-client")
         val held = connectHoldingFirstListing(store)
+        val stream = listenFor(held.fixture.client, SubscriptionFilter(toolsListChanged = true))
 
         val inFlight = async { held.fixture.client.listTools() }
         held.changeListWhileFirstListingIsHeld()
@@ -218,6 +255,7 @@ class ResponseCacheTest {
         inFlight.await().tools.single().name shouldBe "before-change"
 
         store.get(otherPartition) shouldBe otherEntry
+        stream.cancelAndJoin()
         held.fixture.client.close()
     }
 
@@ -448,6 +486,18 @@ class ResponseCacheTest {
         ttlMs = ttlMs,
         cacheScope = scope,
     )
+
+    private suspend fun CoroutineScope.listenFor(client: Client, filter: SubscriptionFilter): Job {
+        val acknowledged = CompletableDeferred<Unit>()
+        val stream = launch {
+            client.listen(filter) {
+                acknowledged.complete(Unit)
+                notifications.collect {}
+            }
+        }
+        withTimeout(5.seconds) { acknowledged.await() }
+        return stream
+    }
 
     /** Completes once the client has handled a tools list-changed notification. */
     private fun Client.onToolListChanged(): CompletableDeferred<Unit> {
