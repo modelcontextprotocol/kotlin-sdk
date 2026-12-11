@@ -322,11 +322,11 @@ class ProtocolTest {
         val (protocol, transport) = connectedProtocol()
         val inFlight = async {
             shouldThrow<SerializationException> {
-                protocol.request<EmptyResult>(CustomRequest(Method.Custom("skills/list"), null))
+                protocol.request<EmptyResult>(CustomRequest(Method.Custom("example/widgets"), null))
             }
         }
 
-        transport.deliver(wireResponse(transport.awaitRequest().id, """{"skills":[]}"""))
+        transport.deliver(wireResponse(transport.awaitRequest().id, """{"widgets":[]}"""))
 
         inFlight.await()
     }

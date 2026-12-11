@@ -37,6 +37,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.UnsupportedProtocolVersionData
 import io.modelcontextprotocol.kotlin.sdk.types.WireResult
 import io.modelcontextprotocol.kotlin.sdk.types.checkInboundResult
+import io.modelcontextprotocol.kotlin.sdk.types.decodedFor
 import io.modelcontextprotocol.kotlin.sdk.types.encodeOutboundResult
 import io.modelcontextprotocol.kotlin.sdk.types.fromJSON
 import io.modelcontextprotocol.kotlin.sdk.types.isAvailableIn
@@ -1069,6 +1070,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      *
      * Do not use this method to emit notifications! Use notification() instead.
      */
+    @OptIn(InternalMcpApi::class)
     public suspend fun <T : RequestResult> request(request: Request, options: RequestOptions? = null): T {
         logger.trace { "Sending request: ${request.method}" }
         val result = CompletableDeferred<T>()
@@ -1123,7 +1125,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 }
 
                 try {
-                    val value = response!!.result
+                    val value = response!!.result.decodedFor(request.method.value)
                     if (value is CustomResult) {
                         throw SerializationException(
                             "Cannot determine RequestResult type from JSON: ${value.json.keys}",
