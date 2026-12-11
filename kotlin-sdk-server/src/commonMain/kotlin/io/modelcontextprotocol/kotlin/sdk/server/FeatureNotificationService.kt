@@ -342,22 +342,28 @@ internal class FeatureNotificationService(
         }
     }
 
-    internal fun openSubscription(subscription: ListenSubscription): Boolean {
+    internal fun openSubscription(session: ServerSession, subscription: ListenSubscription): Boolean {
         val before = listenSubscriptions.getAndUpdate { open ->
             if (open.size < maxOpenSubscriptions) open.adding(subscription) else open
         }
         if (before.size >= maxOpenSubscriptions) return false
+        session.listenSubscriptions.update { it.adding(subscription) }
         if (closed.value) subscription.end()
         return true
     }
 
-    internal fun closeSubscription(subscription: ListenSubscription) {
+    internal fun closeSubscription(session: ServerSession, subscription: ListenSubscription) {
         listenSubscriptions.update { it.removing(subscription) }
+        session.listenSubscriptions.update { it.removing(subscription) }
+    }
+
+    internal fun offerToListenStreams(notification: ServerNotification) {
+        listenSubscriptions.value.forEach { it.offer(notification) }
     }
 
     /** Emits a notification to all active sessions. */
     internal fun emit(notification: ServerNotification) {
-        listenSubscriptions.value.forEach { it.offer(notification) }
+        offerToListenStreams(notification)
 
         // Create a timestamp before emit to ensure notifications are processed in order
         val timestamp = getCurrentTimestamp()

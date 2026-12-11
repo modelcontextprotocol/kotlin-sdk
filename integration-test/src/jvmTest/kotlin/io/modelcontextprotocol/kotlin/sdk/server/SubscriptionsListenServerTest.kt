@@ -144,6 +144,34 @@ class SubscriptionsListenServerTest {
         server.close()
     }
 
+    @Test
+    fun `a resource update a handler announces reaches only the streams of its session`(): Unit = runBlocking {
+        val server = server(ALL_CHANGES)
+        server.addTool("touch", "updates a resource") {
+            sendResourceUpdated(ResourceUpdatedNotification(ResourceUpdatedNotificationParams("file:///a")))
+            CallToolResult(content = emptyList())
+        }
+        val other = server.rawPeer()
+        other.send(listen(id = 7, filter = """{"resourceSubscriptions":["file:///a"]}"""))
+        other.next().method shouldBe Method.Defined.NotificationsSubscriptionsAcknowledged.value
+        val own = server.rawPeer()
+        own.send(listen(id = 7, filter = """{"resourceSubscriptions":["file:///a"]}"""))
+        own.next().method shouldBe Method.Defined.NotificationsSubscriptionsAcknowledged.value
+
+        own.send(
+            """
+                {"jsonrpc":"2.0","id":8,"method":"tools/call",
+                 "params":{"name":"touch","arguments":{},$ENVELOPE}}
+            """.trimIndent(),
+        )
+
+        val (responses, notifications) = listOf(own.next(), own.next()).partition { "id" in it }
+        responses.single()["id"] shouldBe JsonPrimitive(8)
+        notifications.single().method shouldBe Method.Defined.NotificationsResourcesUpdated.value
+        server.close()
+        other.next()["id"] shouldBe JsonPrimitive(7)
+    }
+
     private fun server(capabilities: ServerCapabilities) =
         Server(Implementation("listen-server", "1.0"), ServerOptions(capabilities))
 

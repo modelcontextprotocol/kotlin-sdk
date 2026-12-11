@@ -367,9 +367,9 @@ public open class Server(
 
         if (options.capabilities.offersSubscriptions) {
             session.setRequestHandler<SubscriptionsListenRequest>(Method.Defined.SubscriptionsListen) { listen, extra ->
-                handleListen(listen, extra)
+                handleListen(session, listen, extra)
             }
-            session.broadcastChange = notificationService::emit
+            session.offerToListenStreams = notificationService::offerToListenStreams
         }
 
         val skills = options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)
@@ -860,11 +860,15 @@ public open class Server(
         }
     }
 
-    private suspend fun handleListen(request: SubscriptionsListenRequest, extra: RequestHandlerExtra): EmptyResult {
+    private suspend fun handleListen(
+        session: ServerSession,
+        request: SubscriptionsListenRequest,
+        extra: RequestHandlerExtra,
+    ): EmptyResult {
         val id = extra.requestId
         val honored = request.params.notifications.honoredBy(options.capabilities)
         val subscription = ListenSubscription(honored, currentCoroutineContext().job)
-        if (!notificationService.openSubscription(subscription)) {
+        if (!notificationService.openSubscription(session, subscription)) {
             throw McpException(RPCError.ErrorCode.INTERNAL_ERROR, "Subscription limit reached")
         }
         try {
@@ -877,7 +881,7 @@ public open class Server(
                 subscription.forward { extra.sendNotification(it.taggedWith(id)) }
             }
         } finally {
-            notificationService.closeSubscription(subscription)
+            notificationService.closeSubscription(session, subscription)
         }
         return EmptyResult(meta = ResultMeta(subscriptionMeta(id)))
     }
