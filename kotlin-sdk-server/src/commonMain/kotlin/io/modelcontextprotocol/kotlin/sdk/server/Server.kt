@@ -1,12 +1,15 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.encodeURLPathPart
+import io.ktor.util.sha256
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.utils.warnIfInvalidToolName
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.Transport
+import io.modelcontextprotocol.kotlin.sdk.types.BlobResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.CacheScope
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -21,6 +24,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequest
+import io.modelcontextprotocol.kotlin.sdk.types.GetSkillResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsResult
@@ -29,6 +34,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListResourceTemplatesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ListSkillsResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
@@ -39,14 +46,22 @@ import io.modelcontextprotocol.kotlin.sdk.types.Notification
 import io.modelcontextprotocol.kotlin.sdk.types.Prompt
 import io.modelcontextprotocol.kotlin.sdk.types.PromptArgument
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Resource
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceTemplate
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.Skill
+import io.modelcontextprotocol.kotlin.sdk.types.SkillResource
+import io.modelcontextprotocol.kotlin.sdk.types.SkillResources
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolExecution
@@ -61,13 +76,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.CoroutineContext
+import kotlin.io.encoding.Base64
 import kotlin.jvm.JvmOverloads
 import kotlin.time.ExperimentalTime
 
 private val logger = KotlinLogging.logger {}
+
+private const val SKILL_MD = "SKILL.md"
+private const val SKILL_MD_MIME_TYPE = "text/markdown"
+private val SKILL_NAME = Regex("[a-z0-9]+(-[a-z0-9]+)*")
+private val SKILL_URI = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^?#]+/SKILL\.md""")
 
 /**
  * Configuration options for the MCP server.
@@ -85,8 +107,10 @@ private val logger = KotlinLogging.logger {}
  *   result as fresh. `0`, the default, is immediately stale.
  * @property discoverCacheScope Whether shared caches may serve this server's `server/discover` result
  *   to principals other than the one that fetched it. Private by default.
- * @throws IllegalArgumentException if [discoverTtlMs] is negative
+ * @throws IllegalArgumentException if [discoverTtlMs] is negative, or [capabilities] declare the Skills extension
+ *   without resources
  */
+@OptIn(ExperimentalMcpApi::class)
 public class ServerOptions(
     public val capabilities: ServerCapabilities,
     enforceStrictCapabilities: Boolean = true,
@@ -103,6 +127,9 @@ public class ServerOptions(
         // Checked here rather than where the result is built, so a misconfigured server fails at
         // startup instead of on the first request that would have carried the hint.
         require(discoverTtlMs >= 0) { "discoverTtlMs must be non-negative, but was $discoverTtlMs" }
+        require(capabilities.extensions?.get(SKILLS_EXTENSION_ID) == null || capabilities.resources != null) {
+            "The $SKILLS_EXTENSION_ID extension serves skill files as resources, so it needs the resources capability"
+        }
     }
 
     @JvmOverloads
@@ -193,6 +220,12 @@ public open class Server(
         }
     }
     private val resourceTemplateRegistry = FeatureRegistry<RegisteredResourceTemplate>("ResourceTemplate").apply {
+        if (options.capabilities.resources?.listChanged == true) {
+            addListener(notificationService.resourceListChangedListener)
+        }
+    }
+
+    private val skillRegistry = FeatureRegistry<RegisteredSkill>("Skill").apply {
         if (options.capabilities.resources?.listChanged == true) {
             addListener(notificationService.resourceListChangedListener)
         }
@@ -319,6 +352,23 @@ public open class Server(
                     // Does not return any confirmation as the structure is not stated in the protocol
                     null
                 }
+            }
+        }
+
+        val skills = options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)
+        if (skills != null) {
+            session.setRequestHandler<ListSkillsRequest>(Method.Defined.SkillsList) { _, _ ->
+                ListSkillsResult(skillRegistry.values.values.map { it.skill })
+            }
+            session.setRequestHandler<GetSkillRequest>(Method.Defined.SkillsGet) { request, _ ->
+                handleGetSkill(request)
+            }
+        }
+        if (skills?.get("directoryRead") == JsonPrimitive(true)) {
+            session.setRequestHandler<ReadResourceDirectoryRequest>(
+                Method.Defined.ResourcesDirectoryRead,
+            ) { request, _ ->
+                handleReadResourceDirectory(request)
             }
         }
 
@@ -566,6 +616,7 @@ public open class Server(
             logger.error { "Failed to add resource '$name': Server does not support resources capability" }
             "Server does not support resources capability."
         }
+        require(skillFile(uri) == null) { "Resource $uri is already served as a skill file. Remove the skill first." }
         val resource = Resource(uri, name, description, mimeType)
         resourceRegistry.add(RegisteredResource(resource, readHandler))
     }
@@ -581,6 +632,8 @@ public open class Server(
             logger.error { "Failed to add resources: Server does not support resources capability" }
             "Server does not support resources capability."
         }
+        val taken = resourcesToAdd.map { it.resource.uri }.firstOrNull { skillFile(it) != null }
+        require(taken == null) { "Resource $taken is already served as a skill file. Remove the skill first." }
         resourceRegistry.addAll(resourcesToAdd)
     }
 
@@ -673,6 +726,102 @@ public open class Server(
             "Server does not support resources capability."
         }
         return resourceTemplateRegistry.remove(uriTemplate)
+    }
+
+    /**
+     * Registers a skill of the Skills extension and serves its files as resources.
+     *
+     * @param uri The URI of the skill's `SKILL.md`, such as `skill://git-workflow/SKILL.md`.
+     * @param frontmatter The YAML frontmatter of `SKILL.md` as JSON, every field of it.
+     * @param files Every file of the skill by its path from the skill's directory, `SKILL.md` included.
+     * @param meta Optional metadata for the skill's entry.
+     * @throws IllegalStateException If the server does not declare the Skills extension.
+     * @throws IllegalArgumentException If the skill breaks a rule of the extension, [uri] is already registered,
+     *   or a resource or another skill with different content already serves one of its files.
+     */
+    @ExperimentalMcpApi
+    public fun addSkill(
+        uri: String,
+        frontmatter: JsonObject,
+        files: Map<String, ByteArray>,
+        meta: JsonObject? = null,
+    ) {
+        checkNotNull(options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)) {
+            "Server does not support skills. Declare the $SKILLS_EXTENSION_ID extension in ServerOptions."
+        }
+        require(SKILL_URI.matches(uri)) {
+            "Skill URI must have the form <scheme>://<skill-path>/$SKILL_MD with no query or fragment, but was $uri"
+        }
+        val root = uri.removeSuffix("/$SKILL_MD")
+        val name = (frontmatter["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val description = (frontmatter["description"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        require(name != null && description != null) { "Skill frontmatter must hold a string name and description" }
+        require(name == root.substringAfterLast('/')) {
+            "Skill name '$name' must be the last segment of its path in $uri"
+        }
+        require(name.length <= 64 && SKILL_NAME.matches(name)) {
+            "Skill name '$name' must be 1-64 lowercase letters, digits and hyphens, with no leading, " +
+                "trailing or double hyphen"
+        }
+        require(SKILL_MD in files) { "Skill files must include $SKILL_MD" }
+
+        val skillMd = Resource(uri, name, description, SKILL_MD_MIME_TYPE, files.getValue(SKILL_MD).size.toLong())
+        val entries = mutableListOf<SkillResource>()
+        val contentByUri = mutableMapOf<String, ResourceContents>()
+        val childrenByDirectory = mutableMapOf<String, MutableSet<Resource>>()
+        for ((path, bytes) in files) {
+            val segments = path.split('/')
+            require(segments.none { it.isEmpty() || it == "." || it == ".." }) { "Invalid skill file path: $path" }
+            val fileUri = "$root/${segments.joinToString("/") { it.encodeURLPathPart() }}"
+            val size = bytes.size.toLong()
+            entries += SkillResource(fileUri, "sha256:${sha256(bytes).toHexString()}", size)
+            val mimeType = if (segments.last() == SKILL_MD) SKILL_MD_MIME_TYPE else null
+            contentByUri[fileUri] = try {
+                TextResourceContents(bytes.decodeToString(throwOnInvalidSequence = true), fileUri, mimeType)
+            } catch (_: CharacterCodingException) {
+                BlobResourceContents(Base64.encode(bytes), fileUri, mimeType)
+            }
+
+            var child = if (path == SKILL_MD) skillMd else Resource(fileUri, segments.last(), size = size)
+            var directory = fileUri.substringBeforeLast('/')
+            while (directory.substringAfter("://", "").isNotEmpty()) {
+                childrenByDirectory.getOrPut(directory) { mutableSetOf() } += child
+                child = Resource(directory, directory.substringAfterLast('/'), mimeType = "inode/directory")
+                directory = directory.substringBeforeLast('/')
+            }
+        }
+        val clash = childrenByDirectory.keys.firstOrNull { it in contentByUri }
+        require(clash == null) { "Skill file $clash is also a directory" }
+        val taken = contentByUri.entries.firstOrNull { (fileUri, content) ->
+            resourceRegistry.get(fileUri) != null || skillFile(fileUri).let { it != null && it != content }
+        }?.key
+        require(taken == null) {
+            "Skill file $taken is already served by a resource or by another skill with different content"
+        }
+
+        skillRegistry.add(
+            RegisteredSkill(
+                skill = Skill(uri, frontmatter, SkillResources.Manifest(entries), meta),
+                skillMd = skillMd,
+                contentByUri = contentByUri,
+                childrenByDirectory = childrenByDirectory,
+            ),
+        )
+    }
+
+    /**
+     * Removes a skill and its files.
+     *
+     * @param uri The URI of the skill's `SKILL.md`.
+     * @return True if the skill was removed, false if it was not found.
+     * @throws IllegalStateException If the server does not declare the Skills extension.
+     */
+    @ExperimentalMcpApi
+    public fun removeSkill(uri: String): Boolean {
+        checkNotNull(options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)) {
+            "Server does not support skills."
+        }
+        return skillRegistry.remove(uri)
     }
 
     // --- Internal Handlers ---
@@ -770,8 +919,12 @@ public open class Server(
 
     private fun handleListResources(): ListResourcesResult {
         logger.debug { "Handling list resources request" }
-        return ListResourcesResult(resources = resources.values.map { it.resource })
+        val skillMds = skillRegistry.values.values.map { it.skillMd }
+        return ListResourcesResult(resources = resources.values.map { it.resource } + skillMds)
     }
+
+    private fun skillFile(uri: String): ResourceContents? =
+        skillRegistry.values.values.firstNotNullOfOrNull { it.contentByUri[uri] }
 
     private suspend fun handleReadResource(session: ServerSession, request: ReadResourceRequest): ReadResourceResult {
         val uri = request.params.uri
@@ -780,6 +933,9 @@ public open class Server(
         // Priority 1: exact URI match
         resourceRegistry.get(uri)?.let { resource ->
             return resource.run { session.clientConnection.readHandler(request) }
+        }
+        skillFile(uri)?.let { content ->
+            return ReadResourceResult(listOf(content))
         }
 
         // Priority 2: most-specific matching template.
@@ -809,6 +965,31 @@ public open class Server(
     private fun handleListResourceTemplates(): ListResourceTemplatesResult {
         logger.debug { "Handling list resource templates request" }
         return ListResourceTemplatesResult(resourceTemplateRegistry.values.values.map { it.resourceTemplate })
+    }
+
+    @OptIn(ExperimentalMcpApi::class)
+    private fun handleGetSkill(request: GetSkillRequest): GetSkillResult {
+        val uri = request.params.uri
+        val skill = skillRegistry.get(uri) ?: throw McpException(
+            code = RPCError.ErrorCode.INVALID_PARAMS,
+            message = "Skill not found",
+            data = buildJsonObject { put("uri", uri) },
+        )
+        return GetSkillResult(skill.skill)
+    }
+
+    @OptIn(ExperimentalMcpApi::class)
+    private fun handleReadResourceDirectory(request: ReadResourceDirectoryRequest): ReadResourceDirectoryResult {
+        val uri = request.params.uri
+        val children = skillRegistry.values.values.flatMap { it.childrenByDirectory[uri].orEmpty() }
+        if (children.isEmpty()) {
+            throw McpException(
+                code = RPCError.ErrorCode.INVALID_PARAMS,
+                message = "Directory not found",
+                data = buildJsonObject { put("uri", uri) },
+            )
+        }
+        return ReadResourceDirectoryResult(children.distinctBy { it.uri }.sortedBy { it.uri })
     }
 
     // Start the ServerSession / ClientConnection redirection section
