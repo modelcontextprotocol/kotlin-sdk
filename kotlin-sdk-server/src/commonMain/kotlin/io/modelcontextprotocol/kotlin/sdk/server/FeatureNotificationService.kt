@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -115,7 +116,7 @@ private class SessionNotificationJob {
             is ToolListChangedNotification,
             -> {
                 logger.info { "Sending list changed notification for sessionId: ${session.sessionId}" }
-                session.notification(notification)
+                sendNotification(session, notification)
             }
 
             is ResourceUpdatedNotification -> {
@@ -136,13 +137,30 @@ private class SessionNotificationJob {
                             "Sending resource updated notification for resource $uri " +
                                 "to sessionId: ${session.sessionId}"
                         }
-                        session.notification(notification)
+                        sendNotification(session, notification)
                     }
                 }
             }
 
             else -> {
                 logger.warn { "Skipping notification: $notification" }
+            }
+        }
+    }
+
+    /**
+     * Sends [notification] to [session], logging and dropping any failure so that a single
+     * failed send (for example, to a session that is closing) does not terminate this job.
+     * [CancellationException] is always rethrown.
+     */
+    private suspend fun sendNotification(session: ServerSession, notification: Notification) {
+        try {
+            session.notification(notification)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) {
+                "Failed to send notification ${notification.method.value} for sessionId: ${session.sessionId}"
             }
         }
     }
