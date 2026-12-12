@@ -222,6 +222,14 @@ class ClientTest {
     }
 
     @Test
+    fun `should answer a roots request with method not found when roots capability is not declared`() = runTest {
+        // A strict server refuses to send the request, so the client's answer is only visible to a lenient one.
+        val session = connect(newClient(), newServer(enforceStrictCapabilities = false))
+
+        shouldThrow<McpException> { session.listRoots() }.code shouldBe RPCError.ErrorCode.METHOD_NOT_FOUND
+    }
+
+    @Test
     fun `sendRootsListChanged should notify server`() = runTest {
         val client = newClient(ClientCapabilities(roots = ClientCapabilities.Roots(listChanged = true)))
         val session = connect(client)
@@ -294,11 +302,17 @@ class ClientTest {
     }
 
     @Test
-    fun `should pass through declined elicitation without validation`() = runTest {
-        val session = elicitationSession { ElicitResult(action = ElicitResult.Action.Decline) }
+    fun `should pass through declined and cancelled elicitation without validation`() = runTest {
+        val schema = nameSchema(required = true)
 
-        session.createElicitation(message = "decline", requestedSchema = nameSchema(required = true)) shouldBe
-            ElicitResult(action = ElicitResult.Action.Decline)
+        for (action in listOf(ElicitResult.Action.Decline, ElicitResult.Action.Cancel)) {
+            withClue(action) {
+                val session = elicitationSession { ElicitResult(action = action) }
+
+                session.createElicitation(message = "not accepted", requestedSchema = schema) shouldBe
+                    ElicitResult(action = action)
+            }
+        }
     }
 
     @Test
@@ -451,8 +465,13 @@ class ClientTest {
     private fun newClient(capabilities: ClientCapabilities = ClientCapabilities()) =
         Client(Implementation(name = "test client", version = "1.0"), ClientOptions(capabilities = capabilities))
 
-    private fun newServer(capabilities: ServerCapabilities = ServerCapabilities()) =
-        Server(Implementation(name = "test server", version = "1.0"), ServerOptions(capabilities = capabilities))
+    private fun newServer(
+        capabilities: ServerCapabilities = ServerCapabilities(),
+        enforceStrictCapabilities: Boolean = true,
+    ) = Server(
+        Implementation(name = "test server", version = "1.0"),
+        ServerOptions(capabilities = capabilities, enforceStrictCapabilities = enforceStrictCapabilities),
+    )
 
     private suspend fun connect(client: Client, server: Server = newServer()): ServerSession {
         val (clientTransport, serverTransport) = InMemoryTransport.createLinkedPair()
