@@ -8,7 +8,11 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
+import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.toJSON
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -92,6 +96,29 @@ class SessionNotificationFailureTest {
         }
     }
 
+    @Test
+    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    fun `should keep delivering notifications after a failed resource updated send`(): Unit =
+        runBlocking(Dispatchers.Default) {
+            val server = Server(
+                Implementation("test server", "1.0"),
+                ServerOptions(ServerCapabilities(resources = ServerCapabilities.Resources(subscribe = true))),
+            )
+            val transport = FaultyTransport(IllegalStateException("send failed"), failingMethod = RESOURCES_UPDATED)
+            try {
+                server.createSession(transport)
+                transport.receive(SubscribeRequest(SubscribeRequestParams(uri = RESOURCE_URI)).toJSON())
+
+                server.emitResourceUpdatedUntil(transport.firstAttempt)
+
+                server.touchResource()
+
+                withTimeout(5.seconds) { transport.delivered.receive() } shouldBe RESOURCES_UPDATED
+            } finally {
+                server.close()
+            }
+        }
+
     private fun listChangedServer(): Server = Server(
         Implementation("test server", "1.0"),
         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true))),
@@ -112,11 +139,35 @@ class SessionNotificationFailureTest {
         }
     }
 
+    /** Adds and removes [RESOURCE_URI]; each change emits `resources/updated` for it. */
+    private fun Server.touchResource() {
+        addResource(uri = RESOURCE_URI, name = "resource", description = "Test resource") {
+            ReadResourceResult(emptyList())
+        }
+        removeResource(RESOURCE_URI)
+    }
+
+    /**
+     * Emits `resources/updated` for [RESOURCE_URI] until every [attempts] deferred completes. The
+     * subscription request and the session collector are both processed asynchronously, so early
+     * emits may be dropped.
+     */
+    private suspend fun Server.emitResourceUpdatedUntil(vararg attempts: CompletableDeferred<Unit>) {
+        withTimeout(5.seconds) {
+            while (attempts.any { !it.isCompleted }) {
+                touchResource()
+                delay(10.milliseconds)
+            }
+        }
+    }
+
     /**
      * Transport whose first sends throw the given [failures] in order; later sends succeed and
-     * record the notification method in [delivered].
+     * record the notification method in [delivered]. When [failingMethod] is set, notifications with
+     * any other method are ignored. Incoming messages can be fed to the server via [receive].
      */
-    private class FaultyTransport(vararg failures: Throwable) : AbstractTransport() {
+    private class FaultyTransport(vararg failures: Throwable, private val failingMethod: String? = null) :
+        AbstractTransport() {
         private val failures = ConcurrentLinkedQueue(failures.toList())
 
         val attempts = AtomicInteger()
@@ -127,11 +178,14 @@ class SessionNotificationFailureTest {
 
         override suspend fun send(message: JSONRPCMessage, options: TransportSendOptions?) {
             if (message !is JSONRPCNotification) return
+            if (failingMethod != null && message.method != failingMethod) return
             attempts.incrementAndGet()
             firstAttempt.complete(Unit)
             failures.poll()?.let { throw it }
             delivered.send(message.method)
         }
+
+        suspend fun receive(message: JSONRPCMessage) = _onMessage(message)
 
         override suspend fun close() {
             invokeOnCloseCallback()
@@ -139,6 +193,8 @@ class SessionNotificationFailureTest {
     }
 
     private companion object {
+        const val RESOURCE_URI = "test://resource"
         val TOOLS_LIST_CHANGED: String = Method.Defined.NotificationsToolsListChanged.value
+        val RESOURCES_UPDATED: String = Method.Defined.NotificationsResourcesUpdated.value
     }
 }
