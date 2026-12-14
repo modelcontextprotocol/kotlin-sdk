@@ -25,39 +25,70 @@ private const val DEFAULT_MAX_FRAME_SIZE: Long = 16L * 1024 * 1024
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Route.mcpWebSocket(block: () -> Server) {
+public fun Route.mcpWebSocket(
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     webSocket {
         mcpWebSocketEndpoint(block)
-    }
+    }.installWebSocketDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
 }
 
 /**
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Route.mcpWebSocket(path: String, block: () -> Server) {
+public fun Route.mcpWebSocket(
+    path: String,
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     webSocket(path) {
         mcpWebSocketEndpoint(block)
-    }
+    }.installWebSocketDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
 }
 
 /**
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
  * Installs the `WebSockets` plugin with inbound messages limited to 16 MiB.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Application.mcpWebSocket(block: () -> Server) {
+public fun Application.mcpWebSocket(
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
     }
 
     routing {
-        mcpWebSocket(block)
+        mcpWebSocket(enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
     }
 }
 
@@ -65,16 +96,35 @@ public fun Application.mcpWebSocket(block: () -> Server) {
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket at the specified path.
  *
  * Installs the `WebSockets` plugin with inbound messages limited to 16 MiB.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Application.mcpWebSocket(path: String, block: () -> Server) {
+public fun Application.mcpWebSocket(
+    path: String,
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
     }
 
     routing {
-        mcpWebSocket(path, block)
+        mcpWebSocket(path, enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
     }
+}
+
+private fun Route.installWebSocketDnsRebindingProtection(
+    enabled: Boolean = true,
+    hosts: List<String>? = null,
+    origins: List<String>? = null,
+) {
+    installDnsRebindingProtection(enabled, hosts, origins ?: hosts?.map { "http://$it" })
 }
 
 internal suspend fun WebSocketServerSession.mcpWebSocketEndpoint(block: () -> Server) {
@@ -107,7 +157,7 @@ private fun createMcpTransport(webSocketSession: WebSocketServerSession): WebSoc
 public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
     webSocket {
         createMcpServer(this, options, handler)
-    }
+    }.installWebSocketDnsRebindingProtection()
 }
 
 /**
@@ -125,7 +175,7 @@ public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend S
 public fun Route.mcpWebSocket(path: String, options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
     webSocket(path) {
         createMcpServer(this, options, handler)
-    }
+    }.installWebSocketDnsRebindingProtection()
 }
 
 /**
@@ -144,7 +194,7 @@ public fun Route.mcpWebSocketTransport(handler: suspend WebSocketMcpServerTransp
         transport.start()
         handler(transport)
         transport.close()
-    }
+    }.installWebSocketDnsRebindingProtection()
 }
 
 /**
@@ -164,7 +214,7 @@ public fun Route.mcpWebSocketTransport(path: String, handler: suspend WebSocketM
         transport.start()
         handler(transport)
         transport.close()
-    }
+    }.installWebSocketDnsRebindingProtection()
 }
 
 private suspend fun createMcpServer(
