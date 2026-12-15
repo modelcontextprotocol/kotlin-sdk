@@ -5,6 +5,7 @@ package io.modelcontextprotocol.kotlin.sdk.client.sse
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.defaultRequest
@@ -18,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.util.date.GMTDate
 import io.ktor.utils.io.ByteReadChannel
+import io.modelcontextprotocol.kotlin.sdk.client.RedirectNotFollowedException
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import kotlinx.coroutines.CompletableDeferred
@@ -150,8 +152,7 @@ class SseClientTransportTest {
 
         val exception = shouldThrow<IllegalStateException> { sseTransport(SSE_URL, engine).start() }
 
-        exception.message shouldBe
-            "SSE request to http://example.com was redirected to a different origin http://evil.example.com"
+        exception.cause.shouldBeInstanceOf<RedirectNotFollowedException>()
         engine.capturedPosts.shouldBeEmpty()
         engine.close()
     }
