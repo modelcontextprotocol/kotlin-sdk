@@ -25,6 +25,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.Method.Defined
+import io.modelcontextprotocol.kotlin.sdk.types.Notification
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
@@ -35,8 +36,10 @@ import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.jvm.JvmSynthetic
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -126,10 +129,7 @@ public open class ServerSession(
         setRequestHandler<InitializeRequest>(Defined.Initialize) { request, _ ->
             handleInitialize(request)
         }
-        setNotificationHandler<InitializedNotification>(Defined.NotificationsInitialized) {
-            pendingInitializedCallbacks.getAndSet(null)?.forEach { callback -> callback() }
-            CompletableDeferred(Unit)
-        }
+        configureNotificationHandler<InitializedNotification>(Defined.NotificationsInitialized, handler = null)
 
         // Logging level handler
         if (options.capabilities.logging != null) {
@@ -144,6 +144,22 @@ public open class ServerSession(
     override fun onInitializedNotification() {
         // Enable concurrency before the user's onInitialized callback, which runs synchronously.
         enableConcurrentDispatch()
+    }
+
+    @JvmSynthetic
+    internal fun <T : Notification> configureNotificationHandler(method: Method, handler: ((T) -> Deferred<Unit>)?) {
+        if (method.value != Defined.NotificationsInitialized.value) {
+            if (handler == null) removeNotificationHandler(method) else setNotificationHandler(method, handler)
+            return
+        }
+        // Run callbacks after decoding, in the notification's own coroutine.
+        setNotificationHandler<T>(method) { notification ->
+            try {
+                handler?.invoke(notification) ?: CompletableDeferred(Unit)
+            } finally {
+                pendingInitializedCallbacks.getAndSet(null)?.forEach { callback -> callback() }
+            }
+        }
     }
 
     internal val clientConnection: ClientConnection = ClientConnectionImpl(this)
