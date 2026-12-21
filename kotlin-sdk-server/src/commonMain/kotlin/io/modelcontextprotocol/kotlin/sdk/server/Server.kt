@@ -72,6 +72,9 @@ import io.modelcontextprotocol.kotlin.sdk.utils.MatchResult
 import io.modelcontextprotocol.kotlin.sdk.utils.PathSegmentTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcherFactory
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.update
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -192,9 +195,15 @@ public open class Server(
         block: Server.() -> Unit = {},
     ) : this(serverInfo, options, { instructions }, block)
 
-    private var _onConnect: (() -> Unit) = {}
+    private var _onConnect: (ServerSession) -> Unit = {}
 
     private var _onClose: () -> Unit = {}
+
+    /**
+     * Session-aware notification handlers registered on the server, keyed by method. Each entry installs
+     * its handler on a given session, so it can be applied to the active sessions and to every new one.
+     */
+    private val sessionNotificationHandlers = atomic(persistentMapOf<String, (ServerSession) -> Unit>())
 
     @OptIn(ExperimentalTime::class)
     private val notificationService = FeatureNotificationService()
@@ -298,6 +307,10 @@ public open class Server(
         val instructions = instructionsProvider?.invoke()
         val session = ServerSession(serverInfo, options, instructions)
 
+        // Installed before connecting, so no notification from this session can arrive before its handler
+        val installedNotificationHandlers = sessionNotificationHandlers.value
+        installedNotificationHandlers.values.forEach { install -> install(session) }
+
         // Discovery is what replaces the initialize handshake, so every server answers it — there is
         // no capability to gate it on, and a server that did not would be undiscoverable.
         session.setRequestHandler<DiscoverRequest>(Method.Defined.ServerDiscover) { _, _ ->
@@ -384,19 +397,52 @@ public open class Server(
         logger.debug { "Server session successfully connected to transport" }
         sessionRegistry.addSession(session)
         if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
+        catchUpNotificationHandlers(session, installedNotificationHandlers)
 
-        _onConnect()
+        _onConnect(session)
         return session
     }
 
     /**
+     * Applies session-aware notification handlers that were registered or removed while [session] was
+     * being set up, after it took [installed] but before it was added to [sessions].
+     */
+    private fun catchUpNotificationHandlers(session: ServerSession, installed: Map<String, (ServerSession) -> Unit>) {
+        val current = sessionNotificationHandlers.value
+        if (current === installed) return
+        current.forEach { (method, install) -> if (installed[method] !== install) install(session) }
+        installed.keys.filterNot { it in current }.forEach { method ->
+            session.removeNotificationHandler(Method.Custom(method))
+        }
+    }
+
+    /**
      * Registers a callback to be invoked when the new server session connected.
+     *
+     * To get the connected session in the callback, use [onSessionConnect].
      */
     public fun onConnect(block: () -> Unit) {
+        onSessionConnect { block() }
+    }
+
+    /**
+     * Registers a callback to be invoked each time a new server session is connected.
+     *
+     * The callback receives the connected [ServerSession], so per-session setup such as
+     * [ServerSession.setNotificationHandler], [ServerSession.onInitialized] or [ServerSession.onClose]
+     * can be done without looking the session up in [sessions].
+     *
+     * The callback runs at the same point as [onConnect] callbacks: after the session is connected to
+     * its transport and added to [sessions]. Callbacks registered through either function run in the
+     * order they were registered.
+     *
+     * @param block The callback, receiving the newly connected session.
+     */
+    public fun onSessionConnect(block: (session: ServerSession) -> Unit) {
         val old = _onConnect
-        _onConnect = {
-            old()
-            block()
+        _onConnect = { session ->
+            old(session)
+            block(session)
         }
     }
 
@@ -1139,15 +1185,54 @@ public open class Server(
 
     // Start the notification handling section
 
-    /** Registers a notification [handler] for the given [method] on all active sessions. */
+    /**
+     * Registers a notification [handler] for the given [method] on all active sessions.
+     *
+     * Sessions created later do not get this handler. To also cover them, and to know which session
+     * a notification came from, use the `setNotificationHandler` overload whose handler receives the
+     * [ServerSession]. This call replaces a handler registered for [method] through that overload.
+     */
     public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
+        sessionNotificationHandlers.update { it.remove(method.value) }
         sessions.forEach { (_, session) ->
             session.setNotificationHandler(method, handler)
         }
     }
 
-    /** Removes the notification handler for the given [method] from all active sessions. */
+    /**
+     * Registers a notification [handler] for the given [method] on all active sessions and on every
+     * session created afterwards.
+     *
+     * The [handler] receives the session the notification arrived on, so it can respond per session,
+     * for example by calling [ServerSession.listRoots] when the client sends `notifications/roots/list_changed`.
+     * A new session gets the handler before it connects to its transport, so no notification can
+     * arrive on it before the handler is in place.
+     *
+     * Registering a handler for the same [method] again replaces the previous one.
+     * [removeNotificationHandler] removes it from the active sessions and stops it being added to new ones.
+     *
+     * @param method The notification method to handle.
+     * @param handler The handler, receiving the session the notification arrived on and the notification.
+     */
+    public fun <T : Notification> setNotificationHandler(
+        method: Method,
+        handler: (session: ServerSession, notification: T) -> Deferred<Unit>,
+    ) {
+        val install: (ServerSession) -> Unit = { session ->
+            session.setNotificationHandler<T>(method) { notification -> handler(session, notification) }
+        }
+        sessionNotificationHandlers.update { it.put(method.value, install) }
+        sessions.forEach { (_, session) -> install(session) }
+    }
+
+    /**
+     * Removes the notification handler for the given [method] from all active sessions.
+     *
+     * A handler registered through the session-aware `setNotificationHandler` overload is also no
+     * longer added to sessions created afterwards.
+     */
     public fun removeNotificationHandler(method: Method) {
+        sessionNotificationHandlers.update { it.remove(method.value) }
         sessions.forEach { (_, session) ->
             session.removeNotificationHandler(method)
         }
