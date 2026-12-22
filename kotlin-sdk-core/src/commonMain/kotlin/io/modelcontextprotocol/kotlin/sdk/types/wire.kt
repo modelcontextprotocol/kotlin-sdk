@@ -125,6 +125,9 @@ internal val RequestResult.resultTypeOrNull: String?
         is CreateTaskResult -> resultType
         is GetTaskResult -> resultType
         is ListTasksResult -> resultType
+        is ListSkillsResult -> resultType
+        is GetSkillResult -> resultType
+        is ReadResourceDirectoryResult -> resultType
         is GetTaskPayloadResult -> json.resultTypeString()
         is CustomResult -> json.resultTypeString()
         is WireResult -> json.resultTypeString()

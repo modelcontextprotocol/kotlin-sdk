@@ -1,5 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.types
 
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.ProtocolEra.Companion.BOTH
 import io.modelcontextprotocol.kotlin.sdk.types.ProtocolEra.Companion.LEGACY_ONLY
 import io.modelcontextprotocol.kotlin.sdk.types.ProtocolEra.Companion.MODERN_ONLY
@@ -66,6 +67,15 @@ public sealed interface Method {
         TasksResult("tasks/result", LEGACY_ONLY),
         TasksList("tasks/list", LEGACY_ONLY),
         TasksCancel("tasks/cancel", LEGACY_ONLY),
+
+        @ExperimentalMcpApi
+        SkillsList("skills/list", BOTH),
+
+        @ExperimentalMcpApi
+        SkillsGet("skills/get", BOTH),
+
+        @ExperimentalMcpApi
+        ResourcesDirectoryRead("resources/directory/read", BOTH),
     }
 
     /**

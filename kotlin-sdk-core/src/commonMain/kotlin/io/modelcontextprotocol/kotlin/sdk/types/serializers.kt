@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.types
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -297,6 +298,9 @@ private val clientRequestDeserializers: Map<String, DeserializationStrategy<Clie
         Method.Defined.TasksResult.value to GetTaskPayloadRequest.serializer(),
         Method.Defined.TasksList.value to ListTasksRequest.serializer(),
         Method.Defined.TasksCancel.value to CancelTaskRequest.serializer(),
+        Method.Defined.SkillsList.value to ListSkillsRequest.serializer(),
+        Method.Defined.SkillsGet.value to GetSkillRequest.serializer(),
+        Method.Defined.ResourcesDirectoryRead.value to ReadResourceDirectoryRequest.serializer(),
     )
 }
 
@@ -507,6 +511,25 @@ internal object RequestResultPolymorphicSerializer :
             ?: selectEmptyResult(element)
             ?: selectUnrecognizedResult(element)
             ?: CustomResultSerializer
+}
+
+/** Re-reads a result decoded by its shape as the result of [method]. */
+@InternalMcpApi
+@OptIn(ExperimentalMcpApi::class)
+public fun RequestResult.decodedFor(method: String): RequestResult {
+    val deserializer: DeserializationStrategy<RequestResult> = when {
+        method == Method.Defined.SkillsList.value && this !is ListSkillsResult -> ListSkillsResult.serializer()
+
+        method == Method.Defined.SkillsGet.value && this !is GetSkillResult -> GetSkillResult.serializer()
+
+        method == Method.Defined.ResourcesDirectoryRead.value && this !is ReadResourceDirectoryResult ->
+            ReadResourceDirectoryResult.serializer()
+
+        else -> return this
+    }
+    val json = (this as? CustomResult)?.json
+        ?: McpJson.encodeToJsonElement(RequestResultPolymorphicSerializer, this).jsonObject
+    return McpJson.decodeFromJsonElement(deserializer, json)
 }
 
 /**

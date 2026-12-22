@@ -112,6 +112,9 @@ internal val CACHE_INVALIDATING_NOTIFICATIONS: Map<String, List<String>> = mapOf
     Method.Defined.NotificationsResourcesListChanged.value to listOf(
         Method.Defined.ResourcesList.value,
         Method.Defined.ResourcesTemplatesList.value,
+        Method.Defined.SkillsList.value,
+        Method.Defined.SkillsGet.value,
+        Method.Defined.ResourcesDirectoryRead.value,
     ),
     Method.Defined.NotificationsResourcesUpdated.value to listOf(Method.Defined.ResourcesRead.value),
 )

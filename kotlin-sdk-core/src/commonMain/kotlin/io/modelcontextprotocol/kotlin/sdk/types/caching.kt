@@ -23,8 +23,8 @@ public enum class CacheScope {
  * result and for whom. The defaults — immediately stale, private — are conservative, so a handler
  * that sets neither still produces a valid result without enabling shared caching by accident.
  *
- * The set of results that carry directives is closed: `server/discover`, the four list methods and
- * `resources/read`.
+ * The set of results that carry directives is closed: `server/discover`, the four list methods,
+ * `resources/read`, and the Skills extension's `skills/list`, `skills/get` and `resources/directory/read`.
  */
 @ExperimentalMcpApi
 public sealed interface CacheableResult : RequestResult {
