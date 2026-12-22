@@ -72,7 +72,10 @@ private fun createMcpServer(): Server {
         val requestId = currentRequestHandlerExtra()?.requestId
 
         repeat(NOTIFICATION_COUNT) { index ->
-            delay(NOTIFICATION_INTERVAL) // stands in for a step of real work
+            // Stands in for a step of real work. The first delay also gives the client time to open
+            // its GET stream: a message sent before that stream exists is dropped without a trace
+            // (https://github.com/modelcontextprotocol/kotlin-sdk/issues/1262).
+            delay(NOTIFICATION_INTERVAL)
             notification(
                 LoggingMessageNotification(
                     LoggingMessageNotificationParams(

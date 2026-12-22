@@ -78,7 +78,8 @@ the client opens right after initialization. Two things follow, and the sample a
 - The result can arrive before the last notifications. The client waits until it has received the
   number of notifications the tool sends, and fails after 5 seconds if they do not come.
 - A notification sent before the client has opened its stream is lost. The tool sends its first
-  notification 100 ms into the call, which leaves time for the stream to open.
+  notification 100 ms into the call, which leaves time for the stream to open
+  ([#1262](https://github.com/modelcontextprotocol/kotlin-sdk/issues/1262)).
 
 ## MCP Capabilities
 
