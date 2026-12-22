@@ -3,6 +3,7 @@ package io.modelcontextprotocol.kotlin.sdk.server
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.ktor.client.HttpClient
@@ -41,7 +42,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
-import io.modelcontextprotocol.kotlin.sdk.types.LATEST_PROTOCOL_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
@@ -389,6 +390,23 @@ class StreamableHttpServerTransportTest {
     }
 
     @Test
+    fun `json response for a large batch answers every request`() = testApplication {
+        val client = jsonClient()
+        postEndpoint().answerRequests()
+        val sessionId = client.initialize()
+        val requests = List(50_000) { JSONRPCRequest(id = RequestId("ping-$it"), method = "ping") }
+
+        // Each response used to rescan the whole batch, making this POST quadratic in its size.
+        val response = withTimeout(10.seconds) { client.postMessages(sessionId, *requests.toTypedArray()) }
+
+        response.status shouldBe HttpStatusCode.OK
+        val ids = response.body<List<JSONRPCResponse>>().map { it.id }
+        // Not shouldContainExactlyInAnyOrder: that matcher is quadratic itself, too slow for this many ids.
+        ids shouldHaveSize requests.size
+        ids.toSet() shouldBe requests.map { it.id }.toSet()
+    }
+
+    @Test
     fun `json response send for a retired request id is dropped without error`() = runTest {
         val transport = StreamableHttpServerTransport(
             StreamableHttpServerTransport.Configuration(enableJsonResponse = true),
@@ -628,7 +646,7 @@ class StreamableHttpServerTransportTest {
         header(HttpHeaders.Host, "localhost")
         header(HttpHeaders.Accept, ContentType.Text.EventStream.toString())
         header(MCP_SESSION_ID_HEADER, sessionId)
-        header("mcp-protocol-version", LATEST_PROTOCOL_VERSION)
+        header("mcp-protocol-version", LATEST_HANDSHAKE_VERSION)
     }
 
     /** A live standalone stream carries the session id and stays open after its first event. */

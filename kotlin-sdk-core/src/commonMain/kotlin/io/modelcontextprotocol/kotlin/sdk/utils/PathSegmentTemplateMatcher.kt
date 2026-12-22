@@ -126,12 +126,10 @@ public class PathSegmentTemplateMatcher @JvmOverloads constructor(
         // Prevents traversal attacks on JVM/JS; no-op on native/WASM targets.
         val normalized = normalizeUri(resourceUri)
 
-        val urlParts = normalized.trim('/').split("/")
-        if (urlParts.size > maxDepth) {
-            logger.debug { "URI has too many segments (max=$maxDepth)" }
-            return null
-        }
-        if (urlParts.size != templateParts.size) return null
+        val path = normalized.trim('/')
+        // Reject a different segment count before allocating the split list.
+        if (path.count { it == '/' } + 1 != templateParts.size) return null
+        val urlParts = path.split("/")
 
         val variables = mutableMapOf<String, String>()
         var score = 0

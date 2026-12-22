@@ -14,11 +14,13 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.sse.ServerSSESession
+import io.ktor.util.AttributeKey
 import io.ktor.util.collections.ConcurrentMap
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.DEFAULT_NEGOTIATED_PROTOCOL_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.HANDSHAKE_PROTOCOL_VERSIONS
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCEmptyMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
@@ -30,7 +32,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError.ErrorCode.REQUEST_TIMEOUT
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
-import io.modelcontextprotocol.kotlin.sdk.types.SUPPORTED_PROTOCOL_VERSIONS
+import io.modelcontextprotocol.kotlin.sdk.types.isVersionAtLeast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.job
@@ -51,6 +53,9 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 internal const val MCP_SESSION_ID_HEADER = "mcp-session-id"
+
+/** The request body, already read by an entry that had to classify it before routing. */
+internal val PRE_READ_BODY: AttributeKey<String> = AttributeKey("mcp-pre-read-body")
 private const val MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version"
 private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
 private const val MIN_PRIMING_EVENT_PROTOCOL_VERSION = "2025-11-25"
@@ -75,6 +80,21 @@ private sealed interface PostRefusal {
     class ReusedId(val id: RequestId) : PostRefusal
 }
 
+/** The requests of one POST; in JSON-response mode a cancelled request counts as settled, as it is never answered. */
+private class StreamRequests(val ids: List<RequestId>) {
+    private val responses: MutableMap<RequestId, JSONRPCMessage> = HashMap()
+    private val settled: MutableSet<RequestId> = HashSet()
+
+    val allSettled: Boolean get() = settled.size == ids.size
+
+    fun settle(id: RequestId, response: JSONRPCMessage?) {
+        if (response != null) responses[id] = response
+        settled += id
+    }
+
+    fun responsesInOrder(): List<JSONRPCMessage> = ids.mapNotNull(responses::get)
+}
+
 /**
  * Server transport for Streamable HTTP: this implements the MCP Streamable HTTP transport specification.
  * It supports both SSE streaming and direct HTTP responses.
@@ -95,7 +115,7 @@ private sealed interface PostRefusal {
 @OptIn(ExperimentalUuidApi::class, ExperimentalAtomicApi::class)
 public class StreamableHttpServerTransport(private val configuration: Configuration) : AbstractTransport() {
 
-    @Deprecated("Use default constructor with explicit Configuration()")
+    @Deprecated("Use default constructor with explicit Configuration()", level = DeprecationLevel.ERROR)
     public constructor() : this(configuration = Configuration())
 
     /**
@@ -120,6 +140,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         replaceWith = ReplaceWith(
             "StreamableHttpServerTransport(Configuration(enableJsonResponse = enableJsonResponse, enableDnsRebindingProtection = enableDnsRebindingProtection, allowedHosts = allowedHosts, allowedOrigins = allowedOrigins, eventStore = eventStore, retryIntervalMillis = retryIntervalMillis))",
         ),
+        level = DeprecationLevel.ERROR,
     )
     public constructor(
         enableJsonResponse: Boolean = false,
@@ -155,17 +176,17 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         public val enableJsonResponse: Boolean = false,
         @Deprecated(
             message = "Use install(DnsRebindingProtection) on your Ktor route instead",
-            level = DeprecationLevel.WARNING,
+            level = DeprecationLevel.ERROR,
         )
         public val enableDnsRebindingProtection: Boolean = false,
         @Deprecated(
             message = "Use install(DnsRebindingProtection) on your Ktor route instead",
-            level = DeprecationLevel.WARNING,
+            level = DeprecationLevel.ERROR,
         )
         public val allowedHosts: List<String>? = null,
         @Deprecated(
             message = "Use install(DnsRebindingProtection) on your Ktor route instead",
-            level = DeprecationLevel.WARNING,
+            level = DeprecationLevel.ERROR,
         )
         public val allowedOrigins: List<String>? = null,
         public val eventStore: EventStore? = null,
@@ -192,7 +213,9 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
     private val streamsMapping: ConcurrentMap<String, SessionContext> = ConcurrentMap()
     private val requestToStreamMapping: ConcurrentMap<RequestId, String> = ConcurrentMap()
-    private val requestToResponseMapping: ConcurrentMap<RequestId, JSONRPCMessage> = ConcurrentMap()
+
+    /** Each in-flight POST's requests by stream id, so settling one never scans the requests of the session. */
+    private val streamRequests: ConcurrentMap<String, StreamRequests> = ConcurrentMap()
 
     /**
      * JSON-response mode only: one entry per in-flight POST, completed by [send] with the collected
@@ -200,13 +223,6 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
      * awaits it so the HTTP exchange stays open while handlers run concurrently.
      */
     private val pendingJsonResponses: ConcurrentMap<String, CompletableDeferred<List<JSONRPCMessage>>> = ConcurrentMap()
-
-    /**
-     * JSON-response mode only: request ids retired by an inbound cancellation while their POST is
-     * still awaiting. Treated as settled-without-response so the POST's "a response for every id"
-     * completion condition is not blocked by a request that will never be answered.
-     */
-    private val cancelledRequestIds: ConcurrentMap<RequestId, Unit> = ConcurrentMap()
 
     private val sessionMutex = Mutex()
     private val streamMutex = Mutex()
@@ -305,53 +321,30 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             if (!isTerminated) return
         }
 
-        requestToResponseMapping[responseRequestId!!] = message
-
         streamMutex.withLock {
-            // The request may have been retired (disconnect or cancellation cleanup) between recording
-            // the response above and acquiring the lock. Reclaim the stray mapping and drop it.
-            if (routingRequestId !in requestToStreamMapping) {
-                requestToResponseMapping.remove(routingRequestId)
-                return
-            }
-            // Recomputed under the lock. Handlers may respond concurrently, and the sender that
-            // observes the last settled request also retires the ids, so a losing sender sees an
-            // empty set. A cancelled request counts as settled even though it produces no response.
-            val relatedIds = requestToStreamMapping.filterValues { it == streamId }.keys
-            if (relatedIds.isEmpty() ||
-                relatedIds.any { it !in requestToResponseMapping && it !in cancelledRequestIds }
-            ) {
-                return
-            }
-
-            if (configuration.enableJsonResponse) {
-                // Hand the collected responses to the POST suspended in [handlePostRequest], which
-                // completes the HTTP exchange. A null pendingPost means the POST was already retired
-                // (disconnect or cancellation), so the responses are undeliverable and dropped quietly.
-                val pendingPost = pendingJsonResponses.remove(streamId)
-                if (pendingPost == null) {
-                    cleanUpRequests(relatedIds, streamId)
-                    return
-                }
-                val responses = relatedIds.mapNotNull { requestToResponseMapping[it] }
-                cleanUpRequests(relatedIds, streamId)
-                pendingPost.complete(responses)
-            } else {
-                cleanUpRequests(relatedIds, streamId)
-            }
+            // The request may have been retired (disconnect or cancellation cleanup) since the lookup above.
+            if (requestToStreamMapping[routingRequestId] != streamId) return
+            val requests = streamRequests[streamId] ?: return
+            // Handlers may respond concurrently; only the sender that settles the last request retires them.
+            requests.settle(routingRequestId, message.takeIf { configuration.enableJsonResponse })
+            if (!requests.allSettled) return
+            retireSettledRequests(streamId, requests)
         }
         // Every response is out, so end the stream; outside the lock, as closing can wait on a slow client.
         if (!configuration.enableJsonResponse) activeStream?.session?.closeQuietly()
     }
 
+    /** Retires a POST whose requests are all settled and, in JSON-response mode, completes its HTTP exchange. */
+    private fun retireSettledRequests(streamId: String, requests: StreamRequests) {
+        cleanUpRequests(requests.ids, streamId)
+        // No pending POST means it was already retired (disconnect or cancellation): the responses are dropped.
+        pendingJsonResponses.remove(streamId)?.complete(requests.responsesInOrder())
+    }
+
     /** Retires [ids] that are still routed to [streamId], leaving any later request that reused an id alone. */
     private fun cleanUpRequests(ids: Collection<RequestId>, streamId: String) {
-        ids.forEach { requestId ->
-            if (requestToStreamMapping.remove(requestId, streamId)) {
-                requestToResponseMapping.remove(requestId)
-                cancelledRequestIds.remove(requestId)
-            }
-        }
+        streamRequests.remove(streamId)
+        ids.forEach { requestToStreamMapping.remove(it, streamId) }
     }
 
     /**
@@ -381,14 +374,9 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     private suspend fun retireCancelledJsonRequest(requestId: RequestId) {
         streamMutex.withLock {
             val streamId = requestToStreamMapping[requestId] ?: return
-            cancelledRequestIds[requestId] = Unit
-            val relatedIds = requestToStreamMapping.filterValues { it == streamId }.keys
-            val allSettled = relatedIds.all { it in requestToResponseMapping || it in cancelledRequestIds }
-            if (!allSettled) return
-            val pendingPost = pendingJsonResponses.remove(streamId) ?: return
-            val responses = relatedIds.mapNotNull { requestToResponseMapping[it] }
-            cleanUpRequests(relatedIds, streamId)
-            pendingPost.complete(responses)
+            val requests = streamRequests[streamId] ?: return
+            requests.settle(requestId, response = null)
+            if (requests.allSettled) retireSettledRequests(streamId, requests)
         }
     }
 
@@ -399,8 +387,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 val contexts = streamsMapping.values.toList()
                 streamsMapping.clear()
                 requestToStreamMapping.clear()
-                requestToResponseMapping.clear()
-                cancelledRequestIds.clear()
+                streamRequests.clear()
                 // Release any POST calls suspended awaiting JSON responses.
                 pendingJsonResponses.values.forEach { it.cancel() }
                 pendingJsonResponses.clear()
@@ -457,27 +444,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 error("Server session can't be null for SSE responses")
             }
 
-            val acceptHeader = call.request.header(HttpHeaders.Accept)
-            val isAcceptEventStream = acceptHeader.accepts(ContentType.Text.EventStream)
-            val isAcceptJson = acceptHeader.accepts(ContentType.Application.Json)
-
-            if (!isAcceptEventStream || !isAcceptJson) {
-                call.reject(
-                    HttpStatusCode.NotAcceptable,
-                    RPCError.ErrorCode.CONNECTION_CLOSED,
-                    "Not Acceptable: Client must accept both application/json and text/event-stream",
-                )
-                return
-            }
-
-            if (!call.request.contentType().match(ContentType.Application.Json)) {
-                call.reject(
-                    HttpStatusCode.UnsupportedMediaType,
-                    RPCError.ErrorCode.CONNECTION_CLOSED,
-                    "Unsupported Media Type: Content-Type must be application/json",
-                )
-                return
-            }
+            if (call.rejectUnsupportedPostMediaTypes()) return
 
             val messages = parseBody(call) ?: return
             val initializationRequest = messages.filterIsInstance<JSONRPCRequest>().firstOrNull {
@@ -561,6 +528,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 if (reusedId != null) return@withLock PostRefusal.ReusedId(reusedId)
                 streamsMapping[streamId] = SessionContext(session, call)
                 requestIds.forEach { requestToStreamMapping[it] = streamId }
+                streamRequests[streamId] = StreamRequests(requestIds)
                 pendingPost?.let { pendingJsonResponses[streamId] = it }
                 null
             }
@@ -631,15 +599,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         // for server-to-client notifications when enableJsonResponse = true.
         val sseSession = session ?: error("Server session can't be null for streaming GET requests")
 
-        val acceptHeader = call.request.header(HttpHeaders.Accept)
-        if (!acceptHeader.accepts(ContentType.Text.EventStream)) {
-            call.reject(
-                HttpStatusCode.NotAcceptable,
-                RPCError.ErrorCode.CONNECTION_CLOSED,
-                "Not Acceptable: Client must accept text/event-stream",
-            )
-            return
-        }
+        if (!call.validateAcceptsEventStream()) return
 
         if (!validateSession(call) || !validateProtocolVersion(call)) return
 
@@ -799,16 +759,16 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         return true
     }
 
-    private suspend fun validateProtocolVersion(call: ApplicationCall, id: RequestId? = null): Boolean {
+    internal suspend fun validateProtocolVersion(call: ApplicationCall, id: RequestId? = null): Boolean {
         val version = call.request.headers[MCP_PROTOCOL_VERSION_HEADER] ?: return true
 
         return when (version) {
-            !in SUPPORTED_PROTOCOL_VERSIONS -> {
+            !in HANDSHAKE_PROTOCOL_VERSIONS -> {
                 call.reject(
                     HttpStatusCode.BadRequest,
                     RPCError.ErrorCode.CONNECTION_CLOSED,
                     "Bad Request: Unsupported protocol version (supported versions: ${
-                        SUPPORTED_PROTOCOL_VERSIONS.joinToString(
+                        HANDSHAKE_PROTOCOL_VERSIONS.joinToString(
                             ", ",
                         )
                     })",
@@ -821,6 +781,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         }
     }
 
+    @Suppress("DEPRECATION_ERROR")
     private fun validateHeaders(call: ApplicationCall): String? {
         if (!configuration.enableDnsRebindingProtection) return null
 
@@ -861,7 +822,9 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
     private suspend fun parseBody(call: ApplicationCall): List<JSONRPCMessage>? {
         val body = try {
-            call.receiveTextWithLimit(configuration.maxRequestBodySize)
+            // A dual-era entry has already read the body to classify it; Ktor's request channel is
+            // single-use, so it hands the text over rather than letting this read it again.
+            call.attributes.getOrNull(PRE_READ_BODY) ?: call.receiveTextWithLimit(configuration.maxRequestBodySize)
         } catch (e: RequestBodyTooLargeException) {
             call.reject(
                 HttpStatusCode.PayloadTooLarge,
@@ -883,25 +846,6 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                     "Invalid Request: unable to parse JSON body",
                 )
                 null
-            }
-        }
-    }
-
-    /**
-     * Reports whether the `Accept` header admits [mime].
-     *
-     * Comparison is over parsed media ranges rather than raw substrings, so wildcards are honored
-     * and a near miss such as `application/jsonp` no longer passes as `application/json`. An absent
-     * header states no preference and admits any type.
-     */
-    private fun String?.accepts(mime: ContentType): Boolean {
-        if (this == null) return true
-        return parseHeaderValue(this).any { range ->
-            if (range.quality <= 0.0) return@any false
-            try {
-                mime.match(ContentType.parse(range.value))
-            } catch (_: BadContentTypeFormatException) {
-                false
             }
         }
     }
@@ -938,7 +882,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         // Priming events have empty data which older clients cannot handle.
         // Only send priming events to clients with protocol version >= 2025-11-25
         // which includes the fix for handling empty SSE data.
-        if (clientProtocolVersion < MIN_PRIMING_EVENT_PROTOCOL_VERSION) return
+        if (!isVersionAtLeast(clientProtocolVersion, MIN_PRIMING_EVENT_PROTOCOL_VERSION)) return
         try {
             val primingEventId = store.storeEvent(streamId, JSONRPCEmptyMessage)
             session.send(
@@ -962,6 +906,59 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     }
 }
 
+/**
+ * Reports whether the `Accept` header admits [mime].
+ *
+ * Comparison is over parsed media ranges rather than raw substrings, so wildcards are honored
+ * and a near miss such as `application/jsonp` no longer passes as `application/json`. An absent
+ * header states no preference and admits any type.
+ */
+private fun String?.accepts(mime: ContentType): Boolean {
+    if (this == null) return true
+    return parseHeaderValue(this).any { range ->
+        if (range.quality <= 0.0) return@any false
+        try {
+            mime.match(ContentType.parse(range.value))
+        } catch (_: BadContentTypeFormatException) {
+            false
+        }
+    }
+}
+
+/**
+ * Answers 406 unless the POST accepts both `application/json` and `text/event-stream`, or 415 unless
+ * its body is `application/json`. Returns `true` when it has answered.
+ *
+ * A malformed `Content-Type` header counts as unsupported rather than throwing: the dual-era route
+ * runs this before its exception handling, where an escaping [BadContentTypeFormatException] would
+ * surface as a 500 instead of a JSON-RPC client error.
+ */
+internal suspend fun ApplicationCall.rejectUnsupportedPostMediaTypes(): Boolean {
+    val acceptHeader = request.header(HttpHeaders.Accept)
+    if (!acceptHeader.accepts(ContentType.Text.EventStream) || !acceptHeader.accepts(ContentType.Application.Json)) {
+        reject(
+            HttpStatusCode.NotAcceptable,
+            RPCError.ErrorCode.CONNECTION_CLOSED,
+            "Not Acceptable: Client must accept both application/json and text/event-stream",
+        )
+        return true
+    }
+    val contentType = try {
+        request.contentType()
+    } catch (_: BadContentTypeFormatException) {
+        null
+    }
+    if (contentType?.match(ContentType.Application.Json) != true) {
+        reject(
+            HttpStatusCode.UnsupportedMediaType,
+            RPCError.ErrorCode.CONNECTION_CLOSED,
+            "Unsupported Media Type: Content-Type must be application/json",
+        )
+        return true
+    }
+    return false
+}
+
 /** Writes an already serialized body so a client accepting only `text/event-stream` still receives [status]. */
 internal suspend fun ApplicationCall.reject(
     status: HttpStatusCode,
@@ -976,6 +973,17 @@ internal suspend fun ApplicationCall.reject(
 /** Answers a request for a session that does not exist or has ended. */
 internal suspend fun ApplicationCall.rejectSessionNotFound(id: RequestId? = null) {
     reject(HttpStatusCode.NotFound, REQUEST_TIMEOUT, "Session not found", id)
+}
+
+/** Answers `406 Not Acceptable` and returns `false` unless the `Accept` header admits `text/event-stream`. */
+internal suspend fun ApplicationCall.validateAcceptsEventStream(): Boolean {
+    if (request.header(HttpHeaders.Accept).accepts(ContentType.Text.EventStream)) return true
+    reject(
+        HttpStatusCode.NotAcceptable,
+        RPCError.ErrorCode.CONNECTION_CLOSED,
+        "Not Acceptable: Client must accept text/event-stream",
+    )
+    return false
 }
 
 /** Closes this session, ignoring failures and giving up after [SSE_SESSION_CLOSE_TIMEOUT]. */

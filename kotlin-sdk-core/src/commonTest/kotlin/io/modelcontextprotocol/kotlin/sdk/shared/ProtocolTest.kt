@@ -1,5 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
+import io.kotest.assertions.json.shouldEqualJson
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -7,17 +8,25 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.modelcontextprotocol.kotlin.sdk.types.CLIENT_CAPABILITIES_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.CustomRequest
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
+import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressToken
+import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.Request
@@ -28,6 +37,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -242,6 +252,51 @@ class ProtocolTest {
     }
 
     @Test
+    fun `an explicit empty result declares itself complete on a request-scoped request`() = runTest {
+        val (protocol, transport) = connectedProtocol()
+        protocol.fallbackRequestHandler = { _, _ -> EmptyResult() }
+
+        transport.deliver(
+            JSONRPCRequest(
+                id = RequestId(1L),
+                method = "custom/acknowledge",
+                params = buildJsonObject {
+                    putJsonObject("_meta") {
+                        put(PROTOCOL_VERSION_META_KEY, LATEST_MODERN_VERSION)
+                        putJsonObject(CLIENT_CAPABILITIES_META_KEY) {}
+                    }
+                },
+            ),
+        )
+
+        val response = responsesOn(transport).single()
+        McpJson.encodeToString(response.result) shouldEqualJson """{"resultType": "complete"}"""
+    }
+
+    @Test
+    fun `a result of unrecognized type fails the request on a request-scoped connection`() = runTest {
+        val protocol = TestProtocol(negotiatedProtocolVersion = LATEST_MODERN_VERSION)
+        val transport = RecordingTransport()
+        protocol.connect(transport)
+        val inFlight = async { runCatching { protocol.request<ListToolsResult>(ListToolsRequest()) } }
+        val sent = transport.awaitRequest()
+
+        val wire = buildJsonObject {
+            put("jsonrpc", "2.0")
+            put("id", McpJson.encodeToJsonElement(sent.id))
+            putJsonObject("result") {
+                put("resultType", "input_required")
+                put("requestState", "abc")
+            }
+        }
+        transport.deliver(McpJson.decodeFromString<JSONRPCMessage>(wire.toString()))
+
+        val failure = inFlight.await().exceptionOrNull().shouldBeInstanceOf<McpException>()
+        failure.code shouldBe RPCError.ErrorCode.INVALID_PARAMS
+        failure.message.orEmpty() shouldContain "input_required"
+    }
+
+    @Test
     fun `connect rejects non-positive maxConcurrentHandlers`() = runTest {
         val error = shouldThrow<IllegalArgumentException> {
             TestProtocol(ProtocolOptions(maxConcurrentHandlers = 0)).connect(RecordingTransport())
@@ -256,5 +311,34 @@ class ProtocolTest {
                 .connect(RecordingTransport())
         }
         error.message.shouldNotBeNull() shouldContain "maxInFlightHandlers"
+    }
+
+    /** Decodes a response to [id] the way a transport does. */
+    private fun wireResponse(id: RequestId, result: String): JSONRPCMessage =
+        McpJson.decodeFromString("""{"jsonrpc":"2.0","id":${McpJson.encodeToString(id)},"result":$result}""")
+
+    @Test
+    fun `request rejects a result of unknown shape instead of timing out`() = runTest {
+        val (protocol, transport) = connectedProtocol()
+        val inFlight = async {
+            shouldThrow<SerializationException> {
+                protocol.request<EmptyResult>(CustomRequest(Method.Custom("example/widgets"), null))
+            }
+        }
+
+        transport.deliver(wireResponse(transport.awaitRequest().id, """{"widgets":[]}"""))
+
+        inFlight.await()
+    }
+
+    @Test
+    fun `toString should show class name and connection state`() = runTest {
+        TestProtocol().toString() shouldBe "TestProtocol(connected=false)"
+
+        val (protocol, _) = connectedProtocol()
+        protocol.toString() shouldBe "TestProtocol(connected=true)"
+
+        protocol.close()
+        protocol.toString() shouldBe "TestProtocol(connected=false)"
     }
 }

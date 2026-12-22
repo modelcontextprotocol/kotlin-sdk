@@ -145,7 +145,7 @@ class JsonRpcTest {
         val response = JSONRPCResponse(
             id = RequestId("call-1"),
             result = EmptyResult(
-                meta = buildJsonObject { put("durationMs", 15) },
+                meta = ResultMeta(buildJsonObject { put("durationMs", 15) }),
             ),
         )
 
@@ -184,6 +184,26 @@ class JsonRpcTest {
             }
             """.trimIndent(),
         )
+    }
+
+    @Test
+    fun `should keep a JSONRPCResponse result of unknown shape as received`() {
+        val message = verifyDeserialization<JSONRPCMessage>(
+            McpJson,
+            """
+            {
+              "id": 3,
+              "result": {
+                "skills": [{ "uri": "skill://code-review/SKILL.md" }],
+                "_meta": { "traceId": "abc" }
+              },
+              "jsonrpc": "2.0"
+            }
+            """.trimIndent(),
+        )
+
+        val result = assertIs<CustomResult>(assertIs<JSONRPCResponse>(message).result)
+        result.meta?.json shouldBe buildJsonObject { put("traceId", "abc") }
     }
 
     @Test

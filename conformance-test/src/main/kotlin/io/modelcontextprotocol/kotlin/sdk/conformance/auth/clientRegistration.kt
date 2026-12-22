@@ -56,6 +56,7 @@ private suspend fun dynamicClientRegistration(
 ): ClientCredentials {
     val regBody = buildJsonObject {
         put("client_name", "test-auth-client")
+        put("application_type", "native")
         put("redirect_uris", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(CALLBACK_URL)) })
         put("grant_types", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("authorization_code")) })
         put("response_types", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("code")) })

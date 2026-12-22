@@ -2,7 +2,7 @@
 # Script to run MCP conformance tests for the Kotlin SDK.
 #
 # Usage: ./conformance-test/run-conformance.sh <command> [extra-args...]
-# Commands: server | client | client-auth | all
+# Commands: list | server | client | client-auth | server-modern | client-modern | all
 
 set -uo pipefail
 
@@ -10,8 +10,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1; pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." || exit 1; pwd)"
 
 CONFORMANCE_VERSION="0.1.16"
+MODERN_CONFORMANCE_VERSION="0.2.0-alpha.12"
+MODERN_SPEC_VERSION="2026-07-28"
 PORT="${MCP_PORT:-3001}"
 SERVER_URL="http://localhost:${PORT}/mcp"
+MODERN_SERVER_URL="http://localhost:${PORT}/stateless/mcp"
+MODERN_BASELINE="$SCRIPT_DIR/conformance-baseline-$MODERN_SPEC_VERSION.yml"
 RESULTS_DIR="$SCRIPT_DIR/results"
 SERVER_DIST="$SCRIPT_DIR/build/install/conformance-test/bin/conformance-test"
 CLIENT_DIST="$SCRIPT_DIR/build/install/conformance-test/bin/conformance-client"
@@ -144,6 +148,44 @@ run_client_auth_suite() {
     return $rc
 }
 
+run_server_modern_suite() {
+    local output_dir="$RESULTS_DIR/server-modern"
+    mkdir -p "$output_dir"
+    echo ""
+    echo "=========================================="
+    echo "  Running SERVER conformance tests ($MODERN_SPEC_VERSION)"
+    echo "=========================================="
+    start_server || return 1
+    local rc=0
+    npx "@modelcontextprotocol/conformance@$MODERN_CONFORMANCE_VERSION" server \
+        --url "$MODERN_SERVER_URL" \
+        --suite all \
+        --spec-version "$MODERN_SPEC_VERSION" \
+        --output-dir "$output_dir" \
+        --expected-failures "$MODERN_BASELINE" \
+        "$@" || rc=$?
+    stop_server
+    return $rc
+}
+
+run_client_modern_suite() {
+    local output_dir="$RESULTS_DIR/client-modern"
+    mkdir -p "$output_dir"
+    echo ""
+    echo "=========================================="
+    echo "  Running CLIENT conformance tests ($MODERN_SPEC_VERSION)"
+    echo "=========================================="
+    local rc=0
+    npx "@modelcontextprotocol/conformance@$MODERN_CONFORMANCE_VERSION" client \
+        --command "$CLIENT_DIST" \
+        --suite all \
+        --spec-version "$MODERN_SPEC_VERSION" \
+        --output-dir "$output_dir" \
+        --expected-failures "$MODERN_BASELINE" \
+        "$@" || rc=$?
+    return $rc
+}
+
 # ============================================================================
 # Main
 # ============================================================================
@@ -153,7 +195,7 @@ shift 2>/dev/null || true
 
 if [ -z "$COMMAND" ]; then
     echo "Usage: $0 <command> [extra-args...]"
-    echo "Commands: list | server | client | client-auth | all"
+    echo "Commands: list | server | client | client-auth | server-modern | client-modern | all"
     exit 1
 fi
 
@@ -174,14 +216,22 @@ case "$COMMAND" in
     client-auth)
         run_client_auth_suite "$@" || EXIT_CODE=1
         ;;
+    server-modern)
+        run_server_modern_suite "$@" || EXIT_CODE=1
+        ;;
+    client-modern)
+        run_client_modern_suite "$@" || EXIT_CODE=1
+        ;;
     all)
         run_server_suite "$@" || EXIT_CODE=1
         run_client_suite "$@" || EXIT_CODE=1
         run_client_auth_suite "$@" || EXIT_CODE=1
+        run_server_modern_suite "$@" || EXIT_CODE=1
+        run_client_modern_suite "$@" || EXIT_CODE=1
         ;;
     *)
         echo "Unknown command: $COMMAND"
-        echo "Commands: list | server | client | client-auth | all"
+        echo "Commands: list | server | client | client-auth | server-modern | client-modern | all"
         exit 1
         ;;
 esac

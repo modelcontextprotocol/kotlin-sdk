@@ -23,42 +23,53 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.charsets.TooLongLineException
 import io.ktor.utils.io.readUTF8Line
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_METHOD_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_NAME_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_PROTOCOL_VERSION_HEADER
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.NAME_BEARING_METHODS
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
+import io.modelcontextprotocol.kotlin.sdk.types.encodeMcpHeaderValue
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.getAndUpdate
+import kotlinx.atomicfu.update
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val MCP_SESSION_ID_HEADER = "mcp-session-id"
-private const val MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version"
 private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
-private const val MCP_METHOD_HEADER = "Mcp-Method"
-private const val MCP_NAME_HEADER = "Mcp-Name"
-private const val MCP_BASE64_PREFIX = "=?base64?"
-private const val MCP_BASE64_SUFFIX = "?="
 
 /**
  * Default maximum size, in characters, of a single inline SSE event assembled from a POST response.
@@ -91,6 +102,8 @@ private sealed interface ConnectResult {
  * `Last-Event-ID` header, and explicit session termination.
  *
  * A session the server has terminated answers `404`, reported through [onError] as a [StreamableHttpError].
+ * Any other `4xx` whose body is a JSON-RPC error answering the request fails that request with the
+ * error's code, message and data.
  * The transport does not start a new session; connect the client again with a new transport.
  *
  * @param client Ktor HTTP client used for all requests
@@ -101,6 +114,7 @@ private sealed interface ConnectResult {
  *      with [io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException]. Defaults to 16 MiB.
  * @param requestBuilder builder applied to every outgoing HTTP request, e.g. for adding auth headers
  */
+@OptIn(InternalMcpApi::class)
 public class StreamableHttpClientTransport(
     private val client: HttpClient,
     private val url: String,
@@ -121,6 +135,7 @@ public class StreamableHttpClientTransport(
             "kotlin.time.Duration.Companion.seconds",
             "io.modelcontextprotocol.kotlin.sdk.client.ReconnectionOptions",
         ),
+        level = DeprecationLevel.ERROR,
     )
     public constructor(
         client: HttpClient,
@@ -143,7 +158,11 @@ public class StreamableHttpClientTransport(
     /** MCP protocol version negotiated with the server, or `null` before connection. */
     public var protocolVersion: String? = null
 
-    private var sseJob: Job? = null
+    /** The GET stream for server-initiated messages, opened once the session is initialized. */
+    private var standaloneSseJob: Job? = null
+
+    /** Request streams being resumed until they deliver their response, by request id. */
+    private val resumedStreams = atomic(persistentMapOf<RequestId, Job>())
 
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
@@ -165,9 +184,14 @@ public class StreamableHttpClientTransport(
     override suspend fun performSend(message: JSONRPCMessage, options: TransportSendOptions?) {
         logger.debug { "Client sending message via POST to $url: ${McpJson.encodeToString(message)}" }
 
+        // A cancelled request is never answered, so its resumed stream would reconnect until the transport closes.
+        message.cancelledRequestId()?.let { requestId ->
+            resumedStreams.getAndUpdate { it.remove(requestId) }[requestId]?.cancel()
+        }
+
         // If we have a resumption token, reconnect the SSE stream with it
         options?.resumptionToken?.let { token ->
-            startSseSession(
+            resumeStream(
                 resumptionToken = token,
                 onResumptionToken = options.onResumptionToken,
                 replayMessageId = if (message is JSONRPCRequest) message.id else null,
@@ -189,13 +213,18 @@ public class StreamableHttpClientTransport(
 
         if (response.status == HttpStatusCode.Accepted) {
             if (message is JSONRPCNotification && message.method == "notifications/initialized") {
-                startSseSession(onResumptionToken = options?.onResumptionToken)
+                openStandaloneStream(onResumptionToken = options?.onResumptionToken)
             }
             return
         }
 
         if (!response.status.isSuccess()) {
-            val error = StreamableHttpError(response.status.value, response.bodyAsText())
+            val body = response.bodyAsText()
+            rejectionAnswering(message, response.status, body)?.let {
+                _onMessage(it)
+                return
+            }
+            val error = StreamableHttpError(response.status.value, body)
             _onError(error)
             throw error
         }
@@ -214,7 +243,7 @@ public class StreamableHttpClientTransport(
                 val replayMessageId = if (message is JSONRPCRequest) message.id else null
                 val result = handleInlineSse(response, replayMessageId, options?.onResumptionToken)
                 if (result.hasPrimingEvent && !result.receivedResponse) {
-                    startSseSession(
+                    resumeStream(
                         resumptionToken = result.lastEventId,
                         replayMessageId = replayMessageId,
                         onResumptionToken = options?.onResumptionToken,
@@ -236,6 +265,22 @@ public class StreamableHttpClientTransport(
     }
 
     /**
+     * The JSON-RPC error a `4xx` body carries in answer to [message], or `null` when the body is
+     * anything else. An error with a `null` id names no request, and a `404` on a session means the
+     * session is gone, so both stay HTTP failures.
+     */
+    private fun rejectionAnswering(message: JSONRPCMessage, status: HttpStatusCode, body: String): JSONRPCError? {
+        if (message !is JSONRPCRequest || status.value !in 400..499) return null
+        if (status == HttpStatusCode.NotFound && sessionId != null) return null
+        val error = try {
+            McpJson.decodeFromString<JSONRPCMessage>(body) as? JSONRPCError
+        } catch (_: SerializationException) {
+            null
+        }
+        return error?.takeIf { it.id == message.id }
+    }
+
+    /**
      * Sends one or more messages with optional resumption support.
      * This is the main send method that matches the TypeScript implementation.
      */
@@ -253,8 +298,7 @@ public class StreamableHttpClientTransport(
 
     override suspend fun closeResources() {
         logger.debug { "Client transport closing." }
-        sseJob?.cancelAndJoin()
-        scope.cancel()
+        scope.coroutineContext.job.cancelAndJoin()
     }
 
     /**
@@ -283,56 +327,90 @@ public class StreamableHttpClientTransport(
         logger.debug { "Session terminated successfully" }
     }
 
-    private fun startSseSession(
-        resumptionToken: String? = null,
-        replayMessageId: RequestId? = null,
-        onResumptionToken: ((String) -> Unit)? = null,
-        initialServerRetryDelay: Duration? = null,
-    ) {
+    private fun openStandaloneStream(onResumptionToken: ((String) -> Unit)?) {
         // Cancel-and-replace: cancel() signals the previous job, join() inside
         // the new coroutine ensures it completes before we start collecting.
         // This is intentionally non-suspend to avoid blocking performSend.
-        val previousJob = sseJob
+        val previousJob = standaloneSseJob
         previousJob?.cancel()
-        sseJob = scope.launch(CoroutineName("StreamableHttpTransport.collect#${hashCode()}")) {
+        standaloneSseJob = scope.launch(CoroutineName("StreamableHttpTransport.collect#${hashCode()}")) {
             previousJob?.join()
-            var lastEventId = resumptionToken
-            var serverRetryDelay = initialServerRetryDelay
-            var attempt = 0
-            var needsDelay = initialServerRetryDelay != null
+            runSseStream(
+                resumptionToken = null,
+                replayMessageId = null,
+                onResumptionToken = onResumptionToken,
+                initialServerRetryDelay = null,
+            )
+        }
+    }
 
-            while (isActive) {
-                // Delay before (re)connection: skip only for first fresh SSE connection
-                if (needsDelay) {
-                    delay(getNextReconnectionDelay(attempt, serverRetryDelay))
+    /**
+     * Resumes a request's stream on a GET of its own, next to the standalone stream and other resumed streams,
+     * until it delivers the response, the request is cancelled, reconnecting gives up or the transport closes.
+     */
+    private fun resumeStream(
+        resumptionToken: String?,
+        replayMessageId: RequestId?,
+        onResumptionToken: ((String) -> Unit)?,
+        initialServerRetryDelay: Duration? = null,
+    ) {
+        val job = scope.launch(CoroutineName("StreamableHttpTransport.resume#${hashCode()}"), CoroutineStart.LAZY) {
+            runSseStream(resumptionToken, replayMessageId, onResumptionToken, initialServerRetryDelay)
+        }
+        if (replayMessageId != null) {
+            // Resuming the same request again replaces the earlier resumption.
+            resumedStreams.getAndUpdate { it.put(replayMessageId, job) }[replayMessageId]?.cancel()
+            job.invokeOnCompletion {
+                resumedStreams.update { streams ->
+                    if (streams[replayMessageId] === job) streams.remove(replayMessageId) else streams
                 }
-                needsDelay = true
-
-                // Connect
-                val session = when (val cr = connectSse(lastEventId)) {
-                    is ConnectResult.Success -> {
-                        attempt = 0
-                        cr.session
-                    }
-
-                    ConnectResult.NonRetryable -> return@launch
-
-                    ConnectResult.Failed -> {
-                        // Give up after maxRetries consecutive failed connection attempts
-                        if (++attempt >= reconnectionOptions.maxRetries) {
-                            _onError(StreamableHttpError(null, "Maximum reconnection attempts exceeded"))
-                            return@launch
-                        }
-                        continue
-                    }
-                }
-
-                // Collect
-                val result = collectSse(session, replayMessageId, onResumptionToken)
-                lastEventId = result.lastEventId ?: lastEventId
-                serverRetryDelay = result.serverRetryDelay ?: serverRetryDelay
-                if (result.receivedResponse) break
             }
+        }
+        job.start()
+    }
+
+    private suspend fun runSseStream(
+        resumptionToken: String?,
+        replayMessageId: RequestId?,
+        onResumptionToken: ((String) -> Unit)?,
+        initialServerRetryDelay: Duration?,
+    ) {
+        var lastEventId = resumptionToken
+        var serverRetryDelay = initialServerRetryDelay
+        var attempt = 0
+        var needsDelay = initialServerRetryDelay != null
+
+        while (currentCoroutineContext().isActive) {
+            // Delay before (re)connection: skip only for first fresh SSE connection
+            if (needsDelay) {
+                delay(getNextReconnectionDelay(attempt, serverRetryDelay))
+            }
+            needsDelay = true
+
+            // Connect
+            val session = when (val cr = connectSse(lastEventId)) {
+                is ConnectResult.Success -> {
+                    attempt = 0
+                    cr.session
+                }
+
+                ConnectResult.NonRetryable -> return
+
+                ConnectResult.Failed -> {
+                    // Give up after maxRetries consecutive failed connection attempts
+                    if (++attempt >= reconnectionOptions.maxRetries) {
+                        _onError(StreamableHttpError(null, "Maximum reconnection attempts exceeded"))
+                        return
+                    }
+                    continue
+                }
+            }
+
+            // Collect
+            val result = collectSse(session, replayMessageId, onResumptionToken)
+            lastEventId = result.lastEventId ?: lastEventId
+            serverRetryDelay = result.serverRetryDelay ?: serverRetryDelay
+            if (result.receivedResponse) break
         }
     }
 
@@ -409,34 +487,48 @@ public class StreamableHttpClientTransport(
         }
     }
 
+    /**
+     * Restates a request's method and named subject as headers, so an intermediary can route on them
+     * without parsing the body.
+     *
+     * Requests only: the revision leaves header requirements for posted notifications undefined, and
+     * a receiver cross-checking them against a notification would be checking a rule nobody wrote.
+     * The subject is selected by method rather than by whichever of `name` or `uri` happens to be
+     * present, so both ends compare the same field by construction.
+     *
+     * Modern-era requests only, recognized by [PROTOCOL_VERSION_META_KEY] in `_meta`: no earlier
+     * revision checks these headers against the body.
+     */
+    @OptIn(ExperimentalMcpApi::class)
     private fun applyStandardPostHeaders(builder: HttpRequestBuilder, message: JSONRPCMessage) {
-        val (method, params) = when (message) {
-            is JSONRPCRequest -> message.method to message.params
-            is JSONRPCNotification -> message.method to message.params
-            else -> return
-        }
+        if (message !is JSONRPCRequest) return
+        val params = message.params as? JsonObject ?: return
+        if ((params["_meta"] as? JsonObject)?.containsKey(PROTOCOL_VERSION_META_KEY) != true) return
 
         builder.headers {
-            append(MCP_METHOD_HEADER, method)
+            append(MCP_METHOD_HEADER, message.method)
 
-            val paramsObject = params as? JsonObject ?: return@headers
-            val mcpName = paramsObject.stringValue("name") ?: paramsObject.stringValue("uri")
-            mcpName?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
+            val nameKey = NAME_BEARING_METHODS[message.method] ?: return@headers
+            params.stringValue(nameKey)?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
         }
     }
 
     private fun JsonObject.stringValue(key: String): String? =
         (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    @OptIn(ExperimentalEncodingApi::class)
-    private fun String.encodeMcpHeaderValue(): String {
-        val containsUnsafeCharacters = any { it != '\t' && it.code !in 0x20..0x7e }
-        val hasEdgeWhitespace = firstOrNull()?.isWhitespace() == true || lastOrNull()?.isWhitespace() == true
-        val matchesBase64Sentinel = startsWith(MCP_BASE64_PREFIX) && endsWith(MCP_BASE64_SUFFIX)
+    /** Re-addresses a replayed response or error to the request that resumed the stream. */
+    private fun JSONRPCMessage.withReplayId(replayMessageId: RequestId?): JSONRPCMessage = when {
+        replayMessageId == null -> this
+        this is JSONRPCResponse -> copy(id = replayMessageId)
+        this is JSONRPCError -> copy(id = replayMessageId)
+        else -> this
+    }
 
-        if (!containsUnsafeCharacters && !hasEdgeWhitespace && !matchesBase64Sentinel) return this
-
-        return "$MCP_BASE64_PREFIX${Base64.Default.encode(encodeToByteArray())}$MCP_BASE64_SUFFIX"
+    /** The id of the request a `notifications/cancelled` message cancels, or `null` for any other message. */
+    private fun JSONRPCMessage.cancelledRequestId(): RequestId? {
+        if (this !is JSONRPCNotification || method != Method.Defined.NotificationsCancelled.value) return null
+        val requestId = (params as? JsonObject)?.get("requestId") ?: return null
+        return runCatching { McpJson.decodeFromJsonElement<RequestId>(requestId) }.getOrNull()
     }
 
     private suspend fun collectSse(
@@ -462,12 +554,8 @@ public class StreamableHttpClientTransport(
                         event.data?.takeIf { it.isNotEmpty() }?.let { json ->
                             runCatching { McpJson.decodeFromString<JSONRPCMessage>(json) }
                                 .onSuccess { msg ->
-                                    if (msg is JSONRPCResponse) receivedResponse = true
-                                    if (replayMessageId != null && msg is JSONRPCResponse) {
-                                        _onMessage(msg.copy(id = replayMessageId))
-                                    } else {
-                                        _onMessage(msg)
-                                    }
+                                    if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
+                                    _onMessage(msg.withReplayId(replayMessageId))
                                 }
                                 .onFailure(_onError)
                         }
@@ -511,12 +599,8 @@ public class StreamableHttpClientTransport(
             if (eventName == null || eventName == "message") {
                 runCatching { McpJson.decodeFromString<JSONRPCMessage>(data) }
                     .onSuccess { msg ->
-                        if (msg is JSONRPCResponse) receivedResponse = true
-                        if (replayMessageId != null && msg is JSONRPCResponse) {
-                            _onMessage(msg.copy(id = replayMessageId))
-                        } else {
-                            _onMessage(msg)
-                        }
+                        if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
+                        _onMessage(msg.withReplayId(replayMessageId))
                     }
                     .onFailure {
                         _onError(it)

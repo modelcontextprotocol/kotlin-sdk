@@ -54,6 +54,7 @@ class ClientDisconnectIntegrationTest {
 
     private fun testServer() = Server(Implementation("test-server", "1.0"), ServerOptions(ServerCapabilities()))
 
+    @Suppress("DEPRECATION")
     @Test
     fun `an SSE session ends when its client disconnects`(): Unit = runBlocking {
         val server = testServer()
@@ -62,7 +63,10 @@ class ClientDisconnectIntegrationTest {
             routing { mcp { server } }
         }) { port ->
             val sessionId = connect(port, LEGACY_SSE_REQUEST).use { socket ->
-                socket.readLineMatching { "sessionId=" in it }.substringAfter("sessionId=")
+                val id = socket.readLineMatching { "sessionId=" in it }.substringAfter("sessionId=")
+                // Without this, the empty check below could pass before the session is even registered.
+                eventually(10.seconds) { server.sessions shouldHaveSize 1 }
+                id
             }
 
             eventually(10.seconds) { server.sessions.shouldBeEmpty() }
@@ -75,6 +79,7 @@ class ClientDisconnectIntegrationTest {
         }
     }
 
+    @Suppress("DEPRECATION")
     @Test
     fun `an SSE handler ends when the server closes its session`(): Unit = runBlocking {
         val server = testServer()
@@ -101,6 +106,7 @@ class ClientDisconnectIntegrationTest {
         val handlerStarted = CompletableDeferred<Unit>()
         val handlerCompleted = CompletableDeferred<Boolean>()
         withCioServer({
+            @Suppress("DEPRECATION")
             mcp { testServer() }
             routing {
                 get("/slow") {

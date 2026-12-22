@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.types
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -67,6 +68,18 @@ internal object MethodSerializer : KSerializer<Method> {
     }
 
     override fun deserialize(decoder: Decoder): Method = Method.from(decoder.decodeString())
+}
+
+/** Per the caching spec, clients SHOULD ignore a negative `ttlMs` and treat it as `0`. */
+internal object TtlMsSerializer : KSerializer<Long> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("io.modelcontextprotocol.kotlin.sdk.types.TtlMs", PrimitiveKind.LONG)
+
+    override fun serialize(encoder: Encoder, value: Long) {
+        encoder.encodeLong(value)
+    }
+
+    override fun deserialize(decoder: Decoder): Long = decoder.decodeLong().coerceAtLeast(0)
 }
 
 // ============================================================================
@@ -285,6 +298,9 @@ private val clientRequestDeserializers: Map<String, DeserializationStrategy<Clie
         Method.Defined.TasksResult.value to GetTaskPayloadRequest.serializer(),
         Method.Defined.TasksList.value to ListTasksRequest.serializer(),
         Method.Defined.TasksCancel.value to CancelTaskRequest.serializer(),
+        Method.Defined.SkillsList.value to ListSkillsRequest.serializer(),
+        Method.Defined.SkillsGet.value to GetSkillRequest.serializer(),
+        Method.Defined.ResourcesDirectoryRead.value to ReadResourceDirectoryRequest.serializer(),
     )
 }
 
@@ -412,14 +428,28 @@ internal object ServerNotificationPolymorphicSerializer :
 // Result Serializers
 // ============================================================================
 
+/** The keys an empty result may carry; anything else makes it a result of some other shape. */
+private val EMPTY_RESULT_KEYS: Set<String> = setOf("_meta", "resultType")
+
 /**
  * Selects the appropriate deserializer for empty results.
- * Returns EmptyResult serializer if the JSON object is empty or contains only metadata.
+ *
+ * An empty result carries no payload of its own, so it is recognized by the absence of one:
+ * nothing beyond `_meta` and `resultType`. A request-scoped peer answers `{"resultType":"complete"}`
+ * where a peer predating the field answers `{}`, and both have to read as the same result.
  */
 private fun selectEmptyResult(element: JsonElement): DeserializationStrategy<EmptyResult>? {
     val jsonObject = element.jsonObject
     return when {
-        jsonObject.isEmpty() || (jsonObject.size == 1 && "_meta" in jsonObject) -> EmptyResult.serializer()
+        jsonObject.keys.all { it in EMPTY_RESULT_KEYS } -> EmptyResult.serializer()
+        else -> null
+    }
+}
+
+private fun selectUnrecognizedResult(element: JsonElement): DeserializationStrategy<UnknownResult>? {
+    val resultType = element.jsonObject.resultTypeString()
+    return when {
+        resultType != null && resultType != COMPLETE_RESULT_TYPE -> UnknownResult.serializer()
         else -> null
     }
 }
@@ -448,14 +478,11 @@ private fun selectClientResultDeserializer(element: JsonElement): Deserializatio
 @OptIn(ExperimentalMcpApi::class)
 private fun selectServerResultDeserializer(element: JsonElement): DeserializationStrategy<ServerResult>? {
     val jsonObject = element.jsonObject
-    val isDiscoverResult =
-        "supportedVersions" in jsonObject &&
-            "capabilities" in jsonObject &&
-            "ttlMs" in jsonObject &&
-            "cacheScope" in jsonObject
+    // Initialize is matched before discovery: only it carries protocolVersion, so a result that
+    // extends it with a supportedVersions field of its own is not mistaken for discovery.
     return when {
-        isDiscoverResult -> DiscoverResult.serializer()
         "protocolVersion" in jsonObject && "capabilities" in jsonObject -> InitializeResult.serializer()
+        "supportedVersions" in jsonObject && "capabilities" in jsonObject -> DiscoverResult.serializer()
         "completion" in jsonObject -> CompleteResult.serializer()
         "tools" in jsonObject -> ListToolsResult.serializer()
         "resources" in jsonObject -> ListResourcesResult.serializer()
@@ -474,7 +501,7 @@ private fun selectServerResultDeserializer(element: JsonElement): Deserializatio
 /**
  * Polymorphic serializer for [RequestResult] types.
  * Supports both client and server results.
- * Throws [SerializationException] if the result type cannot be determined.
+ * Falls back to [CustomResult] if the result type cannot be determined.
  */
 internal object RequestResultPolymorphicSerializer :
     JsonContentPolymorphicSerializer<RequestResult>(RequestResult::class) {
@@ -482,7 +509,41 @@ internal object RequestResultPolymorphicSerializer :
         selectClientResultDeserializer(element)
             ?: selectServerResultDeserializer(element)
             ?: selectEmptyResult(element)
-            ?: throw SerializationException("Cannot determine RequestResult type from JSON: ${element.jsonObject.keys}")
+            ?: selectUnrecognizedResult(element)
+            ?: CustomResultSerializer
+}
+
+/** Re-reads a result decoded by its shape as the result of [method]. */
+@InternalMcpApi
+@OptIn(ExperimentalMcpApi::class)
+public fun RequestResult.decodedFor(method: String): RequestResult {
+    val deserializer: DeserializationStrategy<RequestResult> = when {
+        method == Method.Defined.SkillsList.value && this !is ListSkillsResult -> ListSkillsResult.serializer()
+
+        method == Method.Defined.SkillsGet.value && this !is GetSkillResult -> GetSkillResult.serializer()
+
+        method == Method.Defined.ResourcesDirectoryRead.value && this !is ReadResourceDirectoryResult ->
+            ReadResourceDirectoryResult.serializer()
+
+        else -> return this
+    }
+    val json = (this as? CustomResult)?.json
+        ?: McpJson.encodeToJsonElement(RequestResultPolymorphicSerializer, this).jsonObject
+    return McpJson.decodeFromJsonElement(deserializer, json)
+}
+
+/**
+ * Writes and reads a [CustomResult] as its JSON object, unchanged.
+ */
+internal object CustomResultSerializer : KSerializer<CustomResult> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: CustomResult) {
+        JsonObject.serializer().serialize(encoder, value.json)
+    }
+
+    override fun deserialize(decoder: Decoder): CustomResult =
+        CustomResult(JsonObject.serializer().deserialize(decoder))
 }
 
 /**
@@ -494,6 +555,7 @@ internal object ClientResultPolymorphicSerializer :
     override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ClientResult> =
         selectClientResultDeserializer(element)
             ?: selectEmptyResult(element)
+            ?: selectUnrecognizedResult(element)
             ?: throw SerializationException("Cannot determine RequestResult type from JSON: ${element.jsonObject.keys}")
 }
 
@@ -506,6 +568,7 @@ internal object ServerResultPolymorphicSerializer :
     override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ServerResult> =
         selectServerResultDeserializer(element)
             ?: selectEmptyResult(element)
+            ?: selectUnrecognizedResult(element)
             ?: throw SerializationException("Cannot determine RequestResult type from JSON: ${element.jsonObject.keys}")
 }
 

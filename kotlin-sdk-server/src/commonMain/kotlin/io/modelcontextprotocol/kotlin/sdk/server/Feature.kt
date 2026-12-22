@@ -1,5 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
@@ -8,7 +9,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.Prompt
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Resource
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceTemplate
+import io.modelcontextprotocol.kotlin.sdk.types.Skill
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcher
 
@@ -74,4 +77,14 @@ internal class RegisteredResourceTemplate(
     val readHandler: suspend ClientConnection.(ReadResourceRequest, Map<String, String>) -> ReadResourceResult,
 ) : Feature {
     override val key: String = resourceTemplate.uriTemplate
+}
+
+@OptIn(ExperimentalMcpApi::class)
+internal class RegisteredSkill(
+    val skill: Skill,
+    val skillMd: Resource,
+    val contentByUri: Map<String, ResourceContents>,
+    val childrenByDirectory: Map<String, Set<Resource>>,
+) : Feature {
+    override val key: String = skill.uri
 }

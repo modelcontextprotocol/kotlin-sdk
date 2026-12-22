@@ -31,10 +31,15 @@ import io.ktor.server.sse.ServerSSESession
 import io.ktor.server.sse.heartbeat
 import io.ktor.server.sse.sse
 import io.ktor.utils.io.KtorDsl
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
+import io.modelcontextprotocol.kotlin.sdk.types.MCP_PROTOCOL_VERSION_HEADER
+import io.modelcontextprotocol.kotlin.sdk.types.MODERN_PROTOCOL_VERSIONS
+import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlin.time.Duration
 
 private val logger = KotlinLogging.logger {}
@@ -64,8 +69,12 @@ private val logger = KotlinLogging.logger {}
  *      that creates and returns the [Server] to handle the connection.
  * @throws IllegalStateException if the [SSE] plugin is not installed.
  */
+@Deprecated(
+    "$SSE_DEPRECATION_MESSAGE Use StreamableHttpServerTransport instead.",
+    level = DeprecationLevel.WARNING,
+)
 @KtorDsl
-@Suppress("LongParameterList")
+@Suppress("DEPRECATION", "LongParameterList")
 public fun Route.mcp(
     path: String,
     enableDnsRebindingProtection: Boolean = true,
@@ -103,8 +112,12 @@ public fun Route.mcp(
  *      that creates and returns the [Server] to handle the connection.
  * @throws IllegalStateException if the [SSE] plugin is not installed.
  */
+@Deprecated(
+    "$SSE_DEPRECATION_MESSAGE Use StreamableHttpServerTransport instead.",
+    level = DeprecationLevel.WARNING,
+)
 @KtorDsl
-@Suppress("LongParameterList")
+@Suppress("DEPRECATION", "LongParameterList")
 public fun Route.mcp(
     enableDnsRebindingProtection: Boolean = true,
     allowedHosts: List<String>? = null,
@@ -162,8 +175,12 @@ public fun Route.mcp(
  * @param block factory block with access to the [ServerSSESession]
  *      that creates and returns the [Server] to handle the connection.
  */
+@Deprecated(
+    "$SSE_DEPRECATION_MESSAGE Use mcpStreamableHttp instead.",
+    level = DeprecationLevel.WARNING,
+)
 @KtorDsl
-@Suppress("LongParameterList")
+@Suppress("DEPRECATION", "LongParameterList")
 public fun Application.mcp(
     enableDnsRebindingProtection: Boolean = true,
     allowedHosts: List<String>? = null,
@@ -311,7 +328,7 @@ private fun Application.mcpStatelessStreamableHttp(
             installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
 
             post {
-                mcpStatelessStreamableHttpEndpoint(
+                mcpDualEraStreamableHttpEndpoint(
                     configuration = configuration,
                     block = block,
                 )
@@ -367,36 +384,7 @@ public fun Application.mcpStatelessStreamableHttp(
     )
 }
 
-/**
- * Retained only so that existing call sites get a migration hint instead of an unresolved parameter name.
- *
- * @param eventStore never consulted by a stateless endpoint. Resumption is driven by a `GET` carrying
- *          `Last-Event-ID`, and this endpoint answers `GET` with `405 Method Not Allowed`, so no stream
- *          exists to store events on or replay them to. Use [mcpStreamableHttp] when you need resumability.
- */
-@Deprecated(
-    "Use mcpStatelessStreamableHttp without eventStore.",
-    ReplaceWith("mcpStatelessStreamableHttp(path, enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)"),
-    DeprecationLevel.ERROR,
-)
-@Suppress("UnusedParameter")
-public fun Application.mcpStatelessStreamableHttp(
-    path: String = "/mcp",
-    enableDnsRebindingProtection: Boolean = true,
-    allowedHosts: List<String>? = null,
-    allowedOrigins: List<String>? = null,
-    eventStore: EventStore?,
-    block: RoutingContext.() -> Server,
-) {
-    mcpStatelessStreamableHttp(
-        path = path,
-        enableDnsRebindingProtection = enableDnsRebindingProtection,
-        allowedHosts = allowedHosts,
-        allowedOrigins = allowedOrigins,
-        block = block,
-    )
-}
-
+@Suppress("DEPRECATION")
 private suspend fun ServerSSESession.mcpSseEndpoint(
     postEndpoint: String,
     transportManager: TransportManager<SseServerTransport>,
@@ -424,6 +412,7 @@ private suspend fun ServerSSESession.mcpSseEndpoint(
     }
 }
 
+@Suppress("DEPRECATION")
 private fun ServerSSESession.mcpSseTransport(
     postEndpoint: String,
     transportManager: TransportManager<SseServerTransport>,
@@ -434,6 +423,63 @@ private fun ServerSSESession.mcpSseTransport(
     logger.info { "New SSE connection established and stored with sessionId: ${transport.sessionId}" }
 
     return transport
+}
+
+/**
+ * Routes one POST to the lifecycle its body asks for, then serves it.
+ *
+ * Body-primary and stateless, so a single endpoint serves both lifecycles interleaved, exactly as
+ * the reference SDKs do. The body is read once here — Ktor's request channel is single-use — and
+ * handed to whichever leg serves it.
+ */
+private suspend fun RoutingContext.mcpDualEraStreamableHttpEndpoint(
+    configuration: StreamableHttpServerTransport.Configuration,
+    block: RoutingContext.() -> Server,
+) {
+    if (call.rejectUnsupportedPostMediaTypes()) return
+    val body = try {
+        call.receiveTextWithLimit(configuration.maxRequestBodySize)
+    } catch (e: RequestBodyTooLargeException) {
+        call.respondJsonRpcError(
+            error = RPCError(
+                code = RPCError.ErrorCode.INVALID_REQUEST,
+                message = "Invalid Request: message size exceeds maximum of ${e.maxBodySize} bytes",
+            ),
+            status = HttpStatusCode.PayloadTooLarge,
+            id = null,
+        )
+        return
+    }
+    call.attributes.put(PRE_READ_BODY, body)
+
+    val parsed = try {
+        McpJson.parseToJsonElement(body)
+    } catch (e: SerializationException) {
+        if (call.request.headers[MCP_PROTOCOL_VERSION_HEADER] !in MODERN_PROTOCOL_VERSIONS) {
+            mcpStatelessStreamableHttpEndpoint(configuration, block)
+            return
+        }
+        logger.debug(e) { "Rejected an unparseable request body" }
+        call.respondJsonRpcError(
+            error = RPCError(code = RPCError.ErrorCode.PARSE_ERROR, message = "Parse error"),
+            status = HttpStatusCode.BadRequest,
+            id = null,
+        )
+        return
+    }
+
+    when (val outcome = classifyInboundRequest(parsed, call.request.headers)) {
+        is InboundOutcome.Legacy -> mcpStatelessStreamableHttpEndpoint(configuration, block)
+
+        is InboundOutcome.Reject -> call.respondJsonRpcError(outcome.error, outcome.status, outcome.id)
+
+        is InboundOutcome.ModernNotification -> call.acknowledgeModernNotification(outcome.method)
+
+        is InboundOutcome.Modern -> call.serveModernRequest(
+            request = McpJson.decodeFromJsonElement(JSONRPCRequest.serializer(), parsed),
+            server = block(),
+        )
+    }
 }
 
 private suspend fun RoutingContext.mcpStatelessStreamableHttpEndpoint(
@@ -460,6 +506,7 @@ private suspend fun RoutingContext.mcpStatelessStreamableHttpEndpoint(
     }
 }
 
+@Suppress("DEPRECATION")
 private suspend fun RoutingContext.mcpPostEndpoint(transportManager: TransportManager<SseServerTransport>) {
     val sessionId: String = call.request.queryParameters["sessionId"] ?: run {
         call.respond(HttpStatusCode.BadRequest, "sessionId query parameter is not provided")
@@ -586,17 +633,23 @@ private fun Route.installCancelCallOnClose() {
     }
 }
 
-/** Checks the session of a GET before sse {}, which sends 200 and the headers before its handler runs. */
+/**
+ * Checks the `Accept` header, session and protocol version of a GET before sse {}, which sends 200 and the headers
+ * before its handler runs.
+ */
 private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<StreamableHttpServerTransport>) {
     val guard = createRouteScopedPlugin("MCP-StreamableHttpGetSessionGuard") {
         onCall { call ->
             if (call.request.httpMethod != HttpMethod.Get || call.isHandled) return@onCall
+            if (!call.validateAcceptsEventStream()) return@onCall
             val sessionId = call.sessionIdOrReject() ?: return@onCall
             // Touched so that the session cannot expire before sse {} runs.
-            if (sessions.touch(sessionId) == null) {
+            val transport = sessions.touch(sessionId)
+            if (transport == null) {
                 call.rejectSessionNotFound()
                 return@onCall
             }
+            if (!transport.validateProtocolVersion(call)) return@onCall
             call.response.header(MCP_SESSION_ID_HEADER, sessionId)
         }
     }

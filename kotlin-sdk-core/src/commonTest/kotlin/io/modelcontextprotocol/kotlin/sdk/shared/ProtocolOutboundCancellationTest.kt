@@ -10,8 +10,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
-import io.modelcontextprotocol.kotlin.sdk.types.LATEST_PROTOCOL_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
@@ -47,6 +48,22 @@ class ProtocolOutboundCancellationTest {
         val cancelled = cancellationsOn(transport).single()
         cancelled.requestId shouldBe transport.awaitRequest().id
         cancelled.reason.shouldNotBeNull() shouldContain "timed out"
+    }
+
+    @Test
+    fun `CancelledNotification keeps relatedRequestId but not the resumption token of the request`() = runTest {
+        val (protocol, transport) = connectedProtocol()
+
+        shouldThrow<McpException> {
+            protocol.request<EmptyResult>(
+                PingRequest(),
+                RequestOptions(relatedRequestId = RequestId(42L), resumptionToken = "tok", timeout = 5.seconds),
+            )
+        }
+
+        val options = transport.sentWithOptions.single { it.first is JSONRPCNotification }.second.shouldNotBeNull()
+        options.relatedRequestId shouldBe RequestId(42L)
+        options.resumptionToken shouldBe null
     }
 
     @Test
@@ -90,7 +107,7 @@ class ProtocolOutboundCancellationTest {
             protocol.request<EmptyResult>(
                 InitializeRequest(
                     InitializeRequestParams(
-                        protocolVersion = LATEST_PROTOCOL_VERSION,
+                        protocolVersion = LATEST_HANDSHAKE_VERSION,
                         capabilities = ClientCapabilities(),
                         clientInfo = Implementation(name = "t", version = "1"),
                     ),
