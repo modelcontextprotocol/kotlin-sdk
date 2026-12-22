@@ -72,6 +72,8 @@ import io.modelcontextprotocol.kotlin.sdk.utils.MatchResult
 import io.modelcontextprotocol.kotlin.sdk.utils.PathSegmentTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcherFactory
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -200,6 +202,10 @@ public open class Server(
     private val notificationService = FeatureNotificationService()
 
     private val sessionRegistry = ServerSessionRegistry()
+
+    private val notificationLock = SynchronizedObject()
+    private val notificationHandlers = mutableMapOf<String, (ServerSession) -> Unit>()
+    private val connectingSessions = mutableSetOf<ServerSession>()
 
     private val toolRegistry = FeatureRegistry<RegisteredTool>("Tool").apply {
         if (options.capabilities.tools?.listChanged ?: false) {
@@ -380,9 +386,18 @@ public open class Server(
         }
 
         logger.debug { "Server session connecting to transport" }
-        session.connect(transport)
+        // A transport can receive messages before connect returns and the session becomes public.
+        synchronized(notificationLock) {
+            notificationHandlers.values.forEach { install -> install(session) }
+            connectingSessions += session
+        }
+        try {
+            session.connect(transport)
+            sessionRegistry.addSession(session)
+        } finally {
+            synchronized(notificationLock) { connectingSessions -= session }
+        }
         logger.debug { "Server session successfully connected to transport" }
-        sessionRegistry.addSession(session)
         if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
 
         _onConnect()
@@ -1139,17 +1154,22 @@ public open class Server(
 
     // Start the notification handling section
 
-    /** Registers a notification [handler] for the given [method] on all active sessions. */
+    /** Registers or replaces the notification [handler] for [method] on current and future sessions. */
     public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
-        sessions.forEach { (_, session) ->
-            session.setNotificationHandler(method, handler)
+        val install: (ServerSession) -> Unit = { it.configureNotificationHandler(method, handler) }
+        synchronized(notificationLock) {
+            notificationHandlers[method.value] = install
+            (connectingSessions + sessions.values).forEach(install)
         }
     }
 
-    /** Removes the notification handler for the given [method] from all active sessions. */
+    /** Removes the notification handler for [method] from current and future sessions. */
     public fun removeNotificationHandler(method: Method) {
-        sessions.forEach { (_, session) ->
-            session.removeNotificationHandler(method)
+        synchronized(notificationLock) {
+            notificationHandlers -= method.value
+            (connectingSessions + sessions.values).forEach {
+                it.configureNotificationHandler<Notification>(method, handler = null)
+            }
         }
     }
 
