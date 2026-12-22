@@ -726,19 +726,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         val handlerJob = if (trackCancellation) currentCoroutineContext().job else null
 
         withContext(extra) {
-            try {
-                val result = handler(request, extra)
-                logger.trace { "Request handled successfully: ${request.method} (id: ${request.id})" }
-                if (handlerJob?.isCancelled == true) {
-                    logger.trace { "Suppressing response for request cancelled by peer (id: ${request.id})" }
-                    return@withContext
-                }
-                capturedTransport.send(
-                    JSONRPCResponse(
-                        id = request.id,
-                        result = encodeResultForEra(era, result),
-                    ),
-                )
+            val result = try {
+                encodeResultForEra(era, handler(request, extra))
             } catch (e: CancellationException) {
                 // Intentional exception to the always-rethrow-CE convention, only at this boundary.
                 // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
@@ -747,12 +736,33 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                 // CE escaped a live handler job (e.g. a leaked inner withTimeout). Answer
                 // INTERNAL_ERROR so the peer does not hang until its own timeout.
                 respondWithError(capturedTransport, request, e, era)
+                return@withContext
             } catch (cause: Throwable) {
                 if (handlerJob?.isCancelled == true) {
                     logger.trace { "Suppressing error response for request cancelled by peer (id: ${request.id})" }
                     return@withContext
                 }
                 respondWithError(capturedTransport, request, cause, era)
+                return@withContext
+            }
+
+            logger.trace { "Request handled successfully: ${request.method} (id: ${request.id})" }
+            if (handlerJob?.isCancelled == true) {
+                logger.trace { "Suppressing response for request cancelled by peer (id: ${request.id})" }
+                return@withContext
+            }
+            try {
+                capturedTransport.send(JSONRPCResponse(id = request.id, result = result))
+            } catch (cause: Throwable) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    sendErrorResponse(capturedTransport, request, cause, era)
+                } catch (fallbackFailure: Throwable) {
+                    currentCoroutineContext().ensureActive()
+                    cause.addSuppressed(fallbackFailure)
+                }
+                logger.error(cause) { "Error sending response for request: ${request.method} (id: ${request.id})" }
+                onError(cause)
             }
         }
     }
@@ -928,16 +938,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     ) {
         logger.error(cause) { "Error handling request: ${request.method} (id: ${request.id})" }
         try {
-            val rpcError = if (cause is McpException) {
-                RPCError(
-                    code = outboundErrorCode(era, cause.code),
-                    message = cause.message.orEmpty(),
-                    data = cause.data,
-                )
-            } else {
-                RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
-            }
-            transport.send(JSONRPCError(id = request.id, error = rpcError))
+            sendErrorResponse(transport, request, cause, era)
         } catch (e: CancellationException) {
             throw e
         } catch (sendError: Throwable) {
@@ -946,6 +947,24 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             }
             onError(sendError)
         }
+    }
+
+    private suspend fun sendErrorResponse(
+        transport: Transport,
+        request: JSONRPCRequest,
+        cause: Throwable,
+        era: ProtocolEra,
+    ) {
+        val rpcError = if (cause is McpException) {
+            RPCError(
+                code = outboundErrorCode(era, cause.code),
+                message = cause.message.orEmpty(),
+                data = cause.data,
+            )
+        } else {
+            RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
+        }
+        transport.send(JSONRPCError(id = request.id, error = rpcError))
     }
 
     private fun onProgress(notification: ProgressNotification) {
