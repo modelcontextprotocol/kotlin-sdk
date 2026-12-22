@@ -169,6 +169,11 @@ public class io/modelcontextprotocol/kotlin/sdk/server/Server {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/server/ServerCardRoutesKt {
+	public static final fun mcpAiCatalog (Lio/ktor/server/routing/Route;Lio/modelcontextprotocol/kotlin/sdk/types/servercard/AiCatalog;)V
+	public static final fun mcpServerCard (Lio/ktor/server/routing/Route;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/servercard/ServerCard;)V
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/server/ServerOptions : io/modelcontextprotocol/kotlin/sdk/shared/ProtocolOptions {
 	public fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;)V
 	public fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;Z)V

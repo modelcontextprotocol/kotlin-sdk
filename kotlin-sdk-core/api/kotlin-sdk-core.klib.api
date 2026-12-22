@@ -875,6 +875,343 @@ final class io.modelcontextprotocol.kotlin.sdk.shared/TooLongFrameException : ko
         final fun <get-maxFrameSize>(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.shared/TooLongFrameException.maxFrameSize.<get-maxFrameSize>|<get-maxFrameSize>(){}[0]
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog|null[0]
+    constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry>, kotlin/String = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog.Entry>;kotlin.String){}[0]
+
+    final val entries // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.entries|{}entries[0]
+        final fun <get-entries>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.entries.<get-entries>|<get-entries>(){}[0]
+    final val specVersion // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.specVersion|{}specVersion[0]
+        final fun <get-specVersion>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.specVersion.<get-specVersion>|<get-specVersion>(){}[0]
+
+    final fun component1(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.component1|component1(){}[0]
+    final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.component2|component2(){}[0]
+    final fun copy(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry> = ..., kotlin/String = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.copy|copy(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog.Entry>;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.toString|toString(){}[0]
+
+    final class Entry { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlinx.serialization.json/JsonElement? = ..., kotlin/String = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.<init>|<init>(kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonElement?;kotlin.String){}[0]
+
+        final val data // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.data|{}data[0]
+            final fun <get-data>(): kotlinx.serialization.json/JsonElement? // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.data.<get-data>|<get-data>(){}[0]
+        final val identifier // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.identifier|{}identifier[0]
+            final fun <get-identifier>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.identifier.<get-identifier>|<get-identifier>(){}[0]
+        final val type // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.type|{}type[0]
+            final fun <get-type>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.type.<get-type>|<get-type>(){}[0]
+        final val url // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.url|{}url[0]
+            final fun <get-url>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.url.<get-url>|<get-url>(){}[0]
+
+        final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.component2|component2(){}[0]
+        final fun component3(): kotlinx.serialization.json/JsonElement? // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.component3|component3(){}[0]
+        final fun component4(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.component4|component4(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlinx.serialization.json/JsonElement? = ..., kotlin/String = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.copy|copy(kotlin.String;kotlin.String?;kotlinx.serialization.json.JsonElement?;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer|null[0]
+            final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry) // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog.Entry){}[0]
+        }
+
+        final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog) // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog> // io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote>? = ..., kotlin/String? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin/String = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Remote>?;kotlin.String?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Repository?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?;kotlinx.serialization.json.JsonObject?;kotlin.String){}[0]
+
+    final val description // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.description|{}description[0]
+        final fun <get-description>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.description.<get-description>|<get-description>(){}[0]
+    final val icons // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.icons|{}icons[0]
+        final fun <get-icons>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.icons.<get-icons>|<get-icons>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.meta|{}meta[0]
+        final fun <get-meta>(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.meta.<get-meta>|<get-meta>(){}[0]
+    final val name // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.name|{}name[0]
+        final fun <get-name>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.name.<get-name>|<get-name>(){}[0]
+    final val remotes // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.remotes|{}remotes[0]
+        final fun <get-remotes>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.remotes.<get-remotes>|<get-remotes>(){}[0]
+    final val repository // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.repository|{}repository[0]
+        final fun <get-repository>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.repository.<get-repository>|<get-repository>(){}[0]
+    final val schema // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.schema|{}schema[0]
+        final fun <get-schema>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.schema.<get-schema>|<get-schema>(){}[0]
+    final val title // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.title|{}title[0]
+        final fun <get-title>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.title.<get-title>|<get-title>(){}[0]
+    final val version // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.version|{}version[0]
+        final fun <get-version>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.version.<get-version>|<get-version>(){}[0]
+    final val websiteUrl // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.websiteUrl|{}websiteUrl[0]
+        final fun <get-websiteUrl>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.websiteUrl.<get-websiteUrl>|<get-websiteUrl>(){}[0]
+
+    final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component1|component1(){}[0]
+    final fun component10(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component10|component10(){}[0]
+    final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component2|component2(){}[0]
+    final fun component3(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component6|component6(){}[0]
+    final fun component7(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component7|component7(){}[0]
+    final fun component8(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component8|component8(){}[0]
+    final fun component9(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.component9|component9(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote>? = ..., kotlin/String? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin/String = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Remote>?;kotlin.String?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Repository?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?;kotlinx.serialization.json.JsonObject?;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.toString|toString(){}[0]
+
+    final enum class InputFormat : kotlin/Enum<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat|null[0]
+        enum entry Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.Boolean|null[0]
+        enum entry FilePath // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.FilePath|null[0]
+        enum entry Number // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.Number|null[0]
+        enum entry String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.String|null[0]
+
+        final val entries // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.values|values#static(){}[0]
+
+        final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.Companion.serializer|serializer(){}[0]
+            final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        }
+    }
+
+    final enum class Transport : kotlin/Enum<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport|null[0]
+        enum entry Sse // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.Sse|null[0]
+        enum entry StreamableHttp // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.StreamableHttp|null[0]
+
+        final val entries // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.values|values#static(){}[0]
+
+        final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.Companion.serializer|serializer(){}[0]
+            final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        }
+    }
+
+    final class Header { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Boolean?;kotlin.Boolean?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.InputFormat?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Input>?){}[0]
+
+        final val choices // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.choices|{}choices[0]
+            final fun <get-choices>(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.choices.<get-choices>|<get-choices>(){}[0]
+        final val default // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.default|{}default[0]
+            final fun <get-default>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.default.<get-default>|<get-default>(){}[0]
+        final val description // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.description|{}description[0]
+            final fun <get-description>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.description.<get-description>|<get-description>(){}[0]
+        final val format // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.format|{}format[0]
+            final fun <get-format>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.format.<get-format>|<get-format>(){}[0]
+        final val isRequired // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.isRequired|{}isRequired[0]
+            final fun <get-isRequired>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.isRequired.<get-isRequired>|<get-isRequired>(){}[0]
+        final val isSecret // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.isSecret|{}isSecret[0]
+            final fun <get-isSecret>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.isSecret.<get-isSecret>|<get-isSecret>(){}[0]
+        final val name // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.name|{}name[0]
+            final fun <get-name>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.name.<get-name>|<get-name>(){}[0]
+        final val placeholder // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.placeholder|{}placeholder[0]
+            final fun <get-placeholder>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.placeholder.<get-placeholder>|<get-placeholder>(){}[0]
+        final val value // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.value|{}value[0]
+            final fun <get-value>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.value.<get-value>|<get-value>(){}[0]
+        final val variables // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.variables|{}variables[0]
+            final fun <get-variables>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.variables.<get-variables>|<get-variables>(){}[0]
+
+        final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component1|component1(){}[0]
+        final fun component10(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component10|component10(){}[0]
+        final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component2|component2(){}[0]
+        final fun component3(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component3|component3(){}[0]
+        final fun component4(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component4|component4(){}[0]
+        final fun component5(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component5|component5(){}[0]
+        final fun component6(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component6|component6(){}[0]
+        final fun component7(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component7|component7(){}[0]
+        final fun component8(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component8|component8(){}[0]
+        final fun component9(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.component9|component9(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.copy|copy(kotlin.String;kotlin.String?;kotlin.Boolean?;kotlin.Boolean?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.InputFormat?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Input>?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer|null[0]
+            final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Header){}[0]
+        }
+
+        final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.Companion|null[0]
+            final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Input { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input|null[0]
+        constructor <init>(kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String>? = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.<init>|<init>(kotlin.String?;kotlin.Boolean?;kotlin.Boolean?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.InputFormat?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>?){}[0]
+
+        final val choices // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.choices|{}choices[0]
+            final fun <get-choices>(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.choices.<get-choices>|<get-choices>(){}[0]
+        final val default // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.default|{}default[0]
+            final fun <get-default>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.default.<get-default>|<get-default>(){}[0]
+        final val description // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.description|{}description[0]
+            final fun <get-description>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.description.<get-description>|<get-description>(){}[0]
+        final val format // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.format|{}format[0]
+            final fun <get-format>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.format.<get-format>|<get-format>(){}[0]
+        final val isRequired // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.isRequired|{}isRequired[0]
+            final fun <get-isRequired>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.isRequired.<get-isRequired>|<get-isRequired>(){}[0]
+        final val isSecret // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.isSecret|{}isSecret[0]
+            final fun <get-isSecret>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.isSecret.<get-isSecret>|<get-isSecret>(){}[0]
+        final val placeholder // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.placeholder|{}placeholder[0]
+            final fun <get-placeholder>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.placeholder.<get-placeholder>|<get-placeholder>(){}[0]
+        final val value // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.value|{}value[0]
+            final fun <get-value>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component1|component1(){}[0]
+        final fun component2(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component2|component2(){}[0]
+        final fun component3(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component3|component3(){}[0]
+        final fun component4(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component4|component4(){}[0]
+        final fun component5(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component5|component5(){}[0]
+        final fun component6(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component6|component6(){}[0]
+        final fun component7(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component7|component7(){}[0]
+        final fun component8(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.component8|component8(){}[0]
+        final fun copy(kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.InputFormat? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String>? = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.copy|copy(kotlin.String?;kotlin.Boolean?;kotlin.Boolean?;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.InputFormat?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer|null[0]
+            final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Input){}[0]
+        }
+
+        final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.Companion|null[0]
+            final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Remote { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote|null[0]
+        constructor <init>(io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport, kotlin/String, kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Transport;kotlin.String;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Header>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Input>?;kotlin.collections.List<kotlin.String>?;kotlin.collections.Map<kotlin.String,kotlinx.serialization.json.JsonObject>?){}[0]
+
+        final val extensionsInfo // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.extensionsInfo|{}extensionsInfo[0]
+            final fun <get-extensionsInfo>(): kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.extensionsInfo.<get-extensionsInfo>|<get-extensionsInfo>(){}[0]
+        final val headers // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.headers|{}headers[0]
+            final fun <get-headers>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.headers.<get-headers>|<get-headers>(){}[0]
+        final val supportedProtocolVersions // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.supportedProtocolVersions|{}supportedProtocolVersions[0]
+            final fun <get-supportedProtocolVersions>(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.supportedProtocolVersions.<get-supportedProtocolVersions>|<get-supportedProtocolVersions>(){}[0]
+        final val type // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.type|{}type[0]
+            final fun <get-type>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.type.<get-type>|<get-type>(){}[0]
+        final val url // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.url|{}url[0]
+            final fun <get-url>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.url.<get-url>|<get-url>(){}[0]
+        final val variables // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.variables|{}variables[0]
+            final fun <get-variables>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.variables.<get-variables>|<get-variables>(){}[0]
+
+        final fun component1(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component1|component1(){}[0]
+        final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component2|component2(){}[0]
+        final fun component3(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component3|component3(){}[0]
+        final fun component4(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component4|component4(){}[0]
+        final fun component5(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component5|component5(){}[0]
+        final fun component6(): kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.component6|component6(){}[0]
+        final fun copy(io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Transport = ..., kotlin/String = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Header>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Input>? = ..., kotlin.collections/List<kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Transport;kotlin.String;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Header>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Input>?;kotlin.collections.List<kotlin.String>?;kotlin.collections.Map<kotlin.String,kotlinx.serialization.json.JsonObject>?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer|null[0]
+            final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Remote){}[0]
+        }
+
+        final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.Companion|null[0]
+            final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Remote.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Repository { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ...) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?){}[0]
+
+        final val id // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.id|{}id[0]
+            final fun <get-id>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.id.<get-id>|<get-id>(){}[0]
+        final val source // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.source|{}source[0]
+            final fun <get-source>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.source.<get-source>|<get-source>(){}[0]
+        final val subfolder // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.subfolder|{}subfolder[0]
+            final fun <get-subfolder>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.subfolder.<get-subfolder>|<get-subfolder>(){}[0]
+        final val url // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.url|{}url[0]
+            final fun <get-url>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.url.<get-url>|<get-url>(){}[0]
+
+        final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.component1|component1(){}[0]
+        final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.component2|component2(){}[0]
+        final fun component3(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.component3|component3(){}[0]
+        final fun component4(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.component4|component4(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.copy|copy(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer|null[0]
+            final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard.Repository){}[0]
+        }
+
+        final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Repository.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard> { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard) // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.servercard.ServerCard){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard> // io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.types/Annotations { // io.modelcontextprotocol.kotlin.sdk.types/Annotations|null[0]
     constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Role>? = ..., kotlin/Double? = ..., kotlin/String? = ...) // io.modelcontextprotocol.kotlin.sdk.types/Annotations.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Role>?;kotlin.Double?;kotlin.String?){}[0]
 
@@ -3024,7 +3361,10 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ImageContentBuilder : io.mo
 
 final class io.modelcontextprotocol.kotlin.sdk.types/Implementation { // io.modelcontextprotocol.kotlin.sdk.types/Implementation|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ...) // io.modelcontextprotocol.kotlin.sdk.types/Implementation.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ..., kotlin/String? = ...) // io.modelcontextprotocol.kotlin.sdk.types/Implementation.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?;kotlin.String?){}[0]
 
+    final val description // io.modelcontextprotocol.kotlin.sdk.types/Implementation.description|{}description[0]
+        final fun <get-description>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.description.<get-description>|<get-description>(){}[0]
     final val icons // io.modelcontextprotocol.kotlin.sdk.types/Implementation.icons|{}icons[0]
         final fun <get-icons>(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.icons.<get-icons>|<get-icons>(){}[0]
     final val name // io.modelcontextprotocol.kotlin.sdk.types/Implementation.name|{}name[0]
@@ -3041,7 +3381,9 @@ final class io.modelcontextprotocol.kotlin.sdk.types/Implementation { // io.mode
     final fun component3(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.component3|component3(){}[0]
     final fun component4(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.component4|component4(){}[0]
     final fun component5(): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/Implementation.component6|component6(){}[0]
     final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ...): io.modelcontextprotocol.kotlin.sdk.types/Implementation // io.modelcontextprotocol.kotlin.sdk.types/Implementation.copy|copy(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Icon>? = ..., kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.types/Implementation // io.modelcontextprotocol.kotlin.sdk.types/Implementation.copy|copy(kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Icon>?;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/Implementation.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/Implementation.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/Implementation.toString|toString(){}[0]
@@ -6800,6 +7142,14 @@ final const val io.modelcontextprotocol.kotlin.sdk.shared/IMPLEMENTATION_NAME //
     final fun <get-IMPLEMENTATION_NAME>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/IMPLEMENTATION_NAME.<get-IMPLEMENTATION_NAME>|<get-IMPLEMENTATION_NAME>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk.shared/MCP_SUBPROTOCOL // io.modelcontextprotocol.kotlin.sdk.shared/MCP_SUBPROTOCOL|{}MCP_SUBPROTOCOL[0]
     final fun <get-MCP_SUBPROTOCOL>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/MCP_SUBPROTOCOL.<get-MCP_SUBPROTOCOL>|<get-MCP_SUBPROTOCOL>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_MEDIA_TYPE // io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_MEDIA_TYPE|{}AI_CATALOG_MEDIA_TYPE[0]
+    final fun <get-AI_CATALOG_MEDIA_TYPE>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_MEDIA_TYPE.<get-AI_CATALOG_MEDIA_TYPE>|<get-AI_CATALOG_MEDIA_TYPE>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_PATH // io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_PATH|{}AI_CATALOG_PATH[0]
+    final fun <get-AI_CATALOG_PATH>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/AI_CATALOG_PATH.<get-AI_CATALOG_PATH>|<get-AI_CATALOG_PATH>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_MEDIA_TYPE // io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_MEDIA_TYPE|{}SERVER_CARD_MEDIA_TYPE[0]
+    final fun <get-SERVER_CARD_MEDIA_TYPE>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_MEDIA_TYPE.<get-SERVER_CARD_MEDIA_TYPE>|<get-SERVER_CARD_MEDIA_TYPE>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_SCHEMA_URL // io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_SCHEMA_URL|{}SERVER_CARD_SCHEMA_URL[0]
+    final fun <get-SERVER_CARD_SCHEMA_URL>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types.servercard/SERVER_CARD_SCHEMA_URL.<get-SERVER_CARD_SCHEMA_URL>|<get-SERVER_CARD_SCHEMA_URL>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk.types/CLIENT_CAPABILITIES_META_KEY // io.modelcontextprotocol.kotlin.sdk.types/CLIENT_CAPABILITIES_META_KEY|{}CLIENT_CAPABILITIES_META_KEY[0]
     final fun <get-CLIENT_CAPABILITIES_META_KEY>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/CLIENT_CAPABILITIES_META_KEY.<get-CLIENT_CAPABILITIES_META_KEY>|<get-CLIENT_CAPABILITIES_META_KEY>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk.types/CLIENT_INFO_META_KEY // io.modelcontextprotocol.kotlin.sdk.types/CLIENT_INFO_META_KEY|{}CLIENT_INFO_META_KEY[0]

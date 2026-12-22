@@ -32,6 +32,7 @@ standardized protocol interface.
     * [Server Capabilities](#server-capabilities)
     * [Client Capabilities](#client-capabilities)
   * [Server Features](#server-features)
+    * [Server Cards (experimental)](#server-cards-experimental)
     * [Prompts](#prompts)
     * [Resources](#resources)
     * [Tools](#tools)
@@ -293,6 +294,22 @@ Clients declare their capabilities to inform servers what features they support:
 
 The `Server` API lets you wire prompts, resources, and tools with only a few lines of Kotlin. Each feature is registered
 up front and then resolved lazily when a client asks for it, so your handlers stay small and suspendable.
+
+#### Server Cards (experimental)
+
+[SEP-2127 Server Cards](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+describe remote MCP connectivity before a session starts. Opt in with `@OptIn(ExperimentalMcpApi::class)`.
+In Ktor, register `mcpServerCard("/mcp/server-card", card)` alongside your `/mcp` transport and
+`mcpAiCatalog(catalog)` at the routing root to publish `/.well-known/ai-catalog.json`. Point the
+catalog entry at the public HTTPS card URL, and keep the card's identity and remote settings consistent
+with the live server. Both routes serve public metadata; never include credentials.
+
+On the client, use `ServerCardClient(engine).fetchAiCatalog("example.com")` and then call
+`fetchServerCard(entry)` for a selected `SERVER_CARD_MEDIA_TYPE` entry. Use a credential-free Ktor
+engine and apply your network policy to untrusted URLs. Pass a previous hosted result to revalidate
+it once stale. Use `trustedExtensionsInfo` only for the actual connection endpoint; inline cards,
+HTTP, and different-origin cards do not provide trusted extension metadata. The live protocol,
+not the card, is authoritative for runtime capabilities and access control.
 
 #### Prompts
 
