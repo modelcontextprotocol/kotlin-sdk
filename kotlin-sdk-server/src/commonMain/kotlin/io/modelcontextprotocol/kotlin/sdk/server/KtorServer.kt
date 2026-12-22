@@ -351,6 +351,13 @@ private fun Application.mcpStatelessStreamableHttp(
  * Every request/response pair is returned as JSON, so this endpoint opens no SSE stream and
  * offers no resumability. Use [mcpStreamableHttp] when either is required.
  *
+ * Handlers cannot send requests to the client here: [ClientConnection.createElicitation],
+ * [ClientConnection.createMessage] and [ClientConnection.listRoots] throw
+ * [McpException][io.modelcontextprotocol.kotlin.sdk.types.McpException]. A request on protocol
+ * version 2025-11-25 or earlier runs in a new session that never saw the client's `initialize`,
+ * so its capabilities are unknown ([RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY]);
+ * a request on 2026-07-28 or later gets [RPCError.ErrorCode.METHOD_NOT_FOUND].
+ *
  * Automatically installs [ContentNegotiation][io.ktor.server.plugins.contentnegotiation.ContentNegotiation]
  * with [McpJson][io.modelcontextprotocol.kotlin.sdk.types.McpJson].
  *
