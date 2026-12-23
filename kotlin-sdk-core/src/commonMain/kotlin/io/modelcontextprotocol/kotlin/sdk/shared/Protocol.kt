@@ -1341,6 +1341,25 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     }
 
     /**
+     * Registers a suspending notification handler. It runs in the coroutine that dispatches the notification,
+     * so it is cancelled when the connection closes, and a failure is reported to [onError].
+     *
+     * Like [setNotificationHandler], this replaces any previous notification handler for the same method.
+     */
+    @InternalMcpApi
+    protected fun <T : Notification> setSuspendNotificationHandler(
+        method: Method,
+        handler: suspend (notification: T) -> Unit,
+    ) {
+        _notificationHandlers.update { current ->
+            current.putting(method.value) {
+                @Suppress("UNCHECKED_CAST")
+                handler(it.fromJSON() as T)
+            }
+        }
+    }
+
+    /**
      * Removes the notification handler for the given method.
      */
     public fun removeNotificationHandler(method: Method) {
