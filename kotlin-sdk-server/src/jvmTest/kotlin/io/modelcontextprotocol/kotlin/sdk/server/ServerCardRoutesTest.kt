@@ -29,6 +29,33 @@ class ServerCardRoutesTest {
     private val catalog = AiCatalog(listOf(AiCatalog.Entry("weather", url = "https://example.com$path")))
 
     @Test
+    fun `public card bypasses the stateful transport guards without disabling them`() = testApplication {
+        application {
+            mcpStreamableHttp(path = "/api/mcp") {
+                Server(Implementation(card.name, card.version), ServerOptions(ServerCapabilities()))
+            }
+            routing { mcpServerCard(path, card) }
+        }
+        val origin = "https://consumer.example"
+        val cardResponse = client.get(path) { header(HttpHeaders.Origin, origin) }
+        assertEquals(HttpStatusCode.OK, cardResponse.status)
+        assertEquals("*", cardResponse.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(card, McpJson.decodeFromString<ServerCard>(cardResponse.bodyAsText()))
+
+        val missingSession = client.get("/api/mcp") {
+            header(HttpHeaders.Host, "localhost")
+            header(HttpHeaders.Accept, "text/event-stream")
+        }
+        assertEquals(HttpStatusCode.BadRequest, missingSession.status)
+        val foreignOrigin = client.get("/api/mcp") {
+            header(HttpHeaders.Host, "localhost")
+            header(HttpHeaders.Accept, "text/event-stream")
+            header(HttpHeaders.Origin, origin)
+        }
+        assertEquals(HttpStatusCode.Forbidden, foreignOrigin.status)
+    }
+
+    @Test
     fun `routes are opt in and serve the catalog and hosted card at distinct locations`() = testApplication {
         application {
             routing {

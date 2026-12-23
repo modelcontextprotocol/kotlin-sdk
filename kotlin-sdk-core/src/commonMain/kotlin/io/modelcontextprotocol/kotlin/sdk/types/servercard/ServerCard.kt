@@ -35,7 +35,8 @@ public const val AI_CATALOG_MEDIA_TYPE: String = "application/ai-catalog+json"
 private val serverName = Regex("[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+")
 private val hostedUrl = Regex("""https?://[^/?#\\\s]+(?:[/?#][^\\\s]*)?""")
 private val remoteTemplate = Regex("""\{[a-zA-Z_][a-zA-Z0-9_]*\}\S*""")
-private val versionRange = Regex("""(?:[<>=~^*].*|.*(?:^|\.)[xX*](?:\.|$).*|.*\|\|.*|.+\s+-\s+.+)""")
+private val versionRange = Regex("""(?:[<>=~^*].*|.*\|\|.*|.+\s+-\s+.+)""")
+private val versionWildcard = Regex("""(?:^|\.)[xX*](?:\.|$)""")
 
 /**
  * Public, advisory metadata for connecting to a remote MCP server (SEP-2127).
@@ -58,12 +59,21 @@ public data class ServerCard(
     init {
         require(schema == SERVER_CARD_SCHEMA_URL) { "Unsupported Server Card schema" }
         require(name.length in 3..200 && serverName.matches(name)) { "Invalid Server Card name" }
-        require(version.isNotBlank() && version.length <= 255 && !versionRange.matches(version)) {
+        require(
+            version.isNotBlank() &&
+                version.codePointCount() <= 255 &&
+                !versionRange.matches(version) &&
+                !versionWildcard.containsMatchIn(version.substringBefore('-').substringBefore('+')),
+        ) {
             "Server Card version must identify a single version"
         }
-        require(description.length in 1..100) { "Server Card description must be 1 to 100 characters" }
-        require(title == null || title.length in 1..100) { "Server Card title must be 1 to 100 characters" }
+        require(description.codePointCount() in 1..100) { "Server Card description must be 1 to 100 characters" }
+        require(title == null || title.codePointCount() in 1..100) { "Server Card title must be 1 to 100 characters" }
     }
+
+    // JSON Schema counts a UTF-16 surrogate pair as one Unicode code point.
+    private fun String.codePointCount(): Int =
+        length - (1 until length).count { this[it - 1].isHighSurrogate() && this[it].isLowSurrogate() }
 
     /** A remote HTTP transport. [url] may contain placeholders defined in [variables]. */
     @Serializable

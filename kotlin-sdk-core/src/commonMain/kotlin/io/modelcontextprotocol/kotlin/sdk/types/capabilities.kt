@@ -32,7 +32,6 @@ public data class Implementation(
     val icons: List<Icon>? = null,
     val description: String? = null,
 ) {
-    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
     public constructor(
         name: String,
         version: String,
@@ -42,7 +41,6 @@ public data class Implementation(
     ) : this(name, version, title, websiteUrl, icons, description = null)
 
     /** Retains the previous copy signature while preserving [description]. */
-    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
     public fun copy(
         name: String = this.name,
         version: String = this.version,
