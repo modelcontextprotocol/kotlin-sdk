@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.5.0"
 ktor = "3.6.3"
-mcp-kotlin = "0.16.0"
+mcp-kotlin = "0.17.0"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 logback = "1.6.10"
@@ -24,6 +24,7 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 logback-classic = { group = "ch.qos.logback", name = "logback-classic", version.ref = "logback" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock" }
+ktor-server-test-host = { group = "io.ktor", name = "ktor-server-test-host" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

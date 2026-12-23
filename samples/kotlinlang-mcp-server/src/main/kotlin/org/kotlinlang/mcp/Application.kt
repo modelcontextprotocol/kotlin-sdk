@@ -4,8 +4,10 @@ import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.cors.routing.*
-import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
+import io.ktor.server.routing.*
+import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import org.kotlinlang.mcp.config.toServerConfig
+import org.kotlinlang.mcp.health.healthRoutes
 
 fun main(args: Array<String>) = EngineMain.main(args)
 
@@ -20,9 +22,17 @@ fun Application.module() {
     install(CORS) {
         anyHost()
         allowHeader(HttpHeaders.ContentType)
+        allowHeader("MCP-Protocol-Version")
+        allowHeader("Mcp-Method")
+        allowHeader("Mcp-Name")
+        maxAgeInSeconds = 3600
     }
 
-    mcpStreamableHttp {
-        kotlinlangServer.server
+    routing {
+        healthRoutes()
+    }
+
+    mcpStatelessStreamableHttp {
+        kotlinlangServer.newServer()
     }
 }
