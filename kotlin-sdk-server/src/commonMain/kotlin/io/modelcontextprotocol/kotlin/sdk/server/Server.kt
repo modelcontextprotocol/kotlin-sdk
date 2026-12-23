@@ -912,6 +912,15 @@ public open class Server(
                     message = "Prompt not found: ${requestParams.name}",
                 )
             }
+        val missing = prompt.prompt.arguments.orEmpty()
+            .filter { it.required == true && requestParams.arguments?.containsKey(it.name) != true }
+            .map { it.name }
+        if (missing.isNotEmpty()) {
+            throw McpException(
+                code = RPCError.ErrorCode.INVALID_PARAMS,
+                message = "Missing required arguments for prompt ${requestParams.name}: ${missing.joinToString()}",
+            )
+        }
         return prompt.run {
             session.clientConnection.messageProvider(request)
         }

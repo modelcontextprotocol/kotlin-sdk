@@ -13,6 +13,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
+import io.modelcontextprotocol.kotlin.sdk.types.PromptArgument
 import io.modelcontextprotocol.kotlin.sdk.types.PromptMessage
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
@@ -177,6 +178,33 @@ class ServerFeaturesInvocationTest : AbstractServerFeaturesTest() {
 
         exception.code shouldBe RPCError.ErrorCode.INVALID_PARAMS
         exception.message shouldBe "Prompt not found: nonexistent"
+    }
+
+    @Test
+    fun `getPrompt should reject a missing required argument with INVALID_PARAMS`() = runTest {
+        var invoked = false
+        server.addPrompt(
+            name = "templated",
+            description = "Templated prompt",
+            arguments = listOf(
+                PromptArgument(name = "topic", required = true),
+                PromptArgument(name = "tone", required = false),
+            ),
+        ) { request ->
+            invoked = true
+            val topic = requireNotNull(request.params.arguments?.get("topic"))
+            GetPromptResult(messages = listOf(PromptMessage(role = Role.User, content = TextContent(topic))))
+        }
+
+        val exception = shouldThrow<McpException> {
+            client.getPrompt(
+                GetPromptRequest(GetPromptRequestParams("templated", arguments = mapOf("tone" to "dry"))),
+            )
+        }
+
+        exception.code shouldBe RPCError.ErrorCode.INVALID_PARAMS
+        exception.message shouldBe "Missing required arguments for prompt templated: topic"
+        invoked shouldBe false
     }
 
     // ── Resource invocation ────────────────────────────────────────────────────
