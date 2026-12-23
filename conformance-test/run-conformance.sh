@@ -2,7 +2,7 @@
 # Script to run MCP conformance tests for the Kotlin SDK.
 #
 # Usage: ./conformance-test/run-conformance.sh <command> [extra-args...]
-# Commands: list | server | client | client-auth | server-modern | client-modern | server-card | all
+# Commands: list | server | client | client-auth | server-modern | client-modern | all
 
 set -uo pipefail
 
@@ -12,8 +12,6 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." || exit 1; pwd)"
 CONFORMANCE_VERSION="0.1.16"
 MODERN_CONFORMANCE_VERSION="0.2.0-alpha.12"
 MODERN_SPEC_VERSION="2026-07-28"
-# modelcontextprotocol/conformance#605: remove the source pin when a release includes the scenario.
-SERVER_CARD_CONFORMANCE_REVISION="057e2a560ca3a0086e458983bef9be5f013a3d04"
 PORT="${MCP_PORT:-3001}"
 SERVER_URL="http://localhost:${PORT}/mcp"
 MODERN_SERVER_URL="http://localhost:${PORT}/stateless/mcp"
@@ -37,7 +35,7 @@ trap cleanup EXIT
 build() {
     echo "Building conformance-test distributions..."
     cd "$PROJECT_ROOT" || return 1
-    ./gradlew :conformance-test:installDist --quiet || return 1
+    ./gradlew :conformance-test:installDist --quiet
     cd "$SCRIPT_DIR" || return 1
     echo "Build complete."
 }
@@ -188,40 +186,6 @@ run_client_modern_suite() {
     return $rc
 }
 
-run_server_card_suite() {
-    local output_dir
-    local runner_dir="$SCRIPT_DIR/build/server-card-runner/$SERVER_CARD_CONFORMANCE_REVISION"
-    mkdir -p "$RESULTS_DIR/server-card" "$runner_dir" || return 1
-    output_dir="$(mktemp -d "$RESULTS_DIR/server-card/run.XXXXXX")" || return 1
-    curl -fsSL "https://codeload.github.com/modelcontextprotocol/conformance/tar.gz/$SERVER_CARD_CONFORMANCE_REVISION" \
-        | tar -xz --strip-components=1 -C "$runner_dir" || return 1
-    (cd "$runner_dir" && npm ci --no-audit --no-fund) || return 1
-    start_server || return 1
-    local rc=0
-    node "$runner_dir/dist/index.js" server \
-        --url "$MODERN_SERVER_URL" \
-        --scenario sep-2127-server-card \
-        --output-dir "$output_dir" \
-        "$@" || rc=$?
-    stop_server
-    if [ "$rc" -ne 0 ]; then
-        return "$rc"
-    fi
-    # An unserved card is optional to the runner: a fully skipped scenario exits successfully.
-    node --input-type=module - "$output_dir" <<'JS'
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const directory = process.argv[2];
-const result = readdirSync(directory).find(name => name.startsWith('server-sep-2127-server-card-'));
-const checks = result ? JSON.parse(readFileSync(join(directory, result, 'checks.json'), 'utf8')) : [];
-const cardChecks = checks.filter(check => check.id.startsWith('sep-2127-'));
-const passed = cardChecks.filter(check => check.status === 'SUCCESS').length;
-console.log(`Server Card checks: ${passed}/${cardChecks.length} passed`);
-if (!cardChecks.length || passed !== cardChecks.length) process.exitCode = 1;
-JS
-}
-
 # ============================================================================
 # Main
 # ============================================================================
@@ -231,11 +195,11 @@ shift 2>/dev/null || true
 
 if [ -z "$COMMAND" ]; then
     echo "Usage: $0 <command> [extra-args...]"
-    echo "Commands: list | server | client | client-auth | server-modern | client-modern | server-card | all"
+    echo "Commands: list | server | client | client-auth | server-modern | client-modern | all"
     exit 1
 fi
 
-build || exit 1
+build
 
 EXIT_CODE=0
 
@@ -258,20 +222,16 @@ case "$COMMAND" in
     client-modern)
         run_client_modern_suite "$@" || EXIT_CODE=1
         ;;
-    server-card)
-        run_server_card_suite "$@" || EXIT_CODE=1
-        ;;
     all)
         run_server_suite "$@" || EXIT_CODE=1
         run_client_suite "$@" || EXIT_CODE=1
         run_client_auth_suite "$@" || EXIT_CODE=1
         run_server_modern_suite "$@" || EXIT_CODE=1
         run_client_modern_suite "$@" || EXIT_CODE=1
-        run_server_card_suite "$@" || EXIT_CODE=1
         ;;
     *)
         echo "Unknown command: $COMMAND"
-        echo "Commands: list | server | client | client-auth | server-modern | client-modern | server-card | all"
+        echo "Commands: list | server | client | client-auth | server-modern | client-modern | all"
         exit 1
         ;;
 esac

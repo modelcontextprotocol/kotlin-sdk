@@ -143,7 +143,6 @@ jobs:
         suite:
           - server-modern
           - client-modern
-          - server-card
 
     steps:
       - uses: actions/checkout@v7

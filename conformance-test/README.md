@@ -3,19 +3,17 @@
 Conformance tests for the Kotlin MCP SDK. Uses the external
 [`@modelcontextprotocol/conformance`](https://www.npmjs.com/package/@modelcontextprotocol/conformance)
 runner to validate compliance with the MCP specification. The handshake-era suites are pinned to **0.1.16**;
-the 2026-07-28 suites to **0.2.0-alpha.12**. The Server Card scenario builds the runner from
-the exact head commit of [conformance PR #605](https://github.com/modelcontextprotocol/conformance/pull/605)
-until the scenario ships in a release.
+the 2026-07-28 suites to **0.2.0-alpha.12**.
 
 ## Prerequisites
 
-- **JDK 21**
-- **Node.js 22** and `npm` (for the conformance runner)
-- **curl** (to poll server readiness and download the pinned runner source)
+- **JDK 17+**
+- **Node.js 18+** and `npx` (for the conformance runner)
+- **curl** (used to poll server readiness)
 
 ## Quick Start
 
-Run **all** suites from the project root:
+Run **all** suites (server, client core, client auth, and the 2026-07-28 server and client suites) from the project root:
 
 ```bash
 ./conformance-test/run-conformance.sh all
@@ -35,17 +33,16 @@ Run **all** suites from the project root:
 | `client-auth`   | Runs the client auth test suite (20 OAuth scenarios)                                          |
 | `server-modern` | Starts the Ktor conformance server, runs the 2026-07-28 server suite against `/stateless/mcp` |
 | `client-modern` | Runs every client scenario, auth included, at protocol version 2026-07-28                     |
-| `server-card`   | Runs SEP-2127 Server Card conformance against `/stateless/mcp/server-card`                    |
-| `all`           | Runs all six suites sequentially                                                              |
+| `all`           | Runs all five suites sequentially                                                             |
 
 Any `[extra-args]` are forwarded to the conformance runner (e.g. `--verbose`).
 
 ## What the Script Does
 
 1. **Builds** the module via `./gradlew :conformance-test:installDist`
-2. For server suites — starts the conformance server on `localhost:3001`, polls until ready
+2. For `server` and `server-modern` — starts the conformance server on `localhost:3001`, polls until ready
 3. Invokes `npx @modelcontextprotocol/conformance@0.1.16` (`@0.2.0-alpha.12` for `server-modern` and `client-modern`)
-   with the appropriate arguments (or runs the pinned source build for `server-card`)
+   with the appropriate arguments
 4. Saves results to `conformance-test/results/<command>/`
 5. Cleans up the server process on exit
 6. Exits non-zero if any suite fails
