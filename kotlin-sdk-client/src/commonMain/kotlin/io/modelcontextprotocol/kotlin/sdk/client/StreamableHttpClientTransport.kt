@@ -3,9 +3,14 @@ package io.modelcontextprotocol.kotlin.sdk.client
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.plugins.sse.ClientSSESession
 import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.plugins.sse.sseSession
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
 import io.ktor.client.request.delete
@@ -203,6 +208,7 @@ public class StreamableHttpClientTransport(
         val response = client.post(url) {
             applyCommonHeaders(this)
             applyStandardPostHeaders(this, message)
+            liftEngineTimeouts(this)
             headers.append(HttpHeaders.Accept, "${ContentType.Application.Json}, ${ContentType.Text.EventStream}")
             contentType(ContentType.Application.Json)
             setBody(jsonBody)
@@ -469,6 +475,23 @@ public class StreamableHttpClientTransport(
             }
 
             else -> false
+        }
+    }
+
+    /**
+     * Keeps the engine's default timeouts from ending a POST that is still waiting for its answer.
+     *
+     * The answer can take as long as the server needs to run the request, and `RequestOptions.timeout`
+     * already bounds that wait. Without this, an engine default (15 seconds on CIO, a 10-second socket
+     * timeout on Apache5) fails any longer tool call. A client that installs [HttpTimeout] keeps its
+     * own settings, and [requestBuilder] runs afterwards, so it can still override these.
+     */
+    private fun liftEngineTimeouts(builder: HttpRequestBuilder) {
+        if (client.pluginOrNull(HttpTimeout) != null) return
+        if (HttpTimeoutCapability !in client.engine.supportedCapabilities) return
+        builder.timeout {
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
         }
     }
 
