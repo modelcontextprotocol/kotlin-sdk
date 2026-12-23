@@ -106,19 +106,6 @@ final class io.modelcontextprotocol.kotlin.sdk.client/ClientOptions : io.modelco
         final fun <get-versionNegotiation>(): io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode // io.modelcontextprotocol.kotlin.sdk.client/ClientOptions.versionNegotiation.<get-versionNegotiation>|<get-versionNegotiation>(){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard { // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard|null[0]
-    final val cacheControl // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.cacheControl|{}cacheControl[0]
-        final fun <get-cacheControl>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.cacheControl.<get-cacheControl>|<get-cacheControl>(){}[0]
-    final val card // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.card|{}card[0]
-        final fun <get-card>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.card.<get-card>|<get-card>(){}[0]
-    final val etag // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.etag|{}etag[0]
-        final fun <get-etag>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.etag.<get-etag>|<get-etag>(){}[0]
-    final val url // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.url|{}url[0]
-        final fun <get-url>(): io.ktor.http/Url? // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.url.<get-url>|<get-url>(){}[0]
-
-    final fun trustedExtensionsInfo(kotlin/Int, kotlin/String? = ...): kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.trustedExtensionsInfo|trustedExtensionsInfo(kotlin.Int;kotlin.String?){}[0]
-}
-
 final class io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore : io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore { // io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore|null[0]
     constructor <init>() // io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore.<init>|<init>(){}[0]
 
@@ -143,15 +130,6 @@ final class io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions { // i
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.toString|toString(){}[0]
-}
-
-final class io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient : kotlin/AutoCloseable { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient|null[0]
-    constructor <init>(io.ktor.client.engine/HttpClientEngine) // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.<init>|<init>(io.ktor.client.engine.HttpClientEngine){}[0]
-
-    final fun close() // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.close|close(){}[0]
-    final suspend fun fetchAiCatalog(kotlin/String): io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.fetchAiCatalog|fetchAiCatalog(kotlin.String){}[0]
-    final suspend fun fetchServerCard(io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog.Entry, io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard? = ...): io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.fetchServerCard|fetchServerCard(io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog.Entry;io.modelcontextprotocol.kotlin.sdk.client.DiscoveredServerCard?){}[0]
-    final suspend fun fetchServerCard(kotlin/String, io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard? = ...): io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.fetchServerCard|fetchServerCard(kotlin.String;io.modelcontextprotocol.kotlin.sdk.client.DiscoveredServerCard?){}[0]
 }
 
 final class io.modelcontextprotocol.kotlin.sdk.client/SseClientTransport : io.modelcontextprotocol.kotlin.sdk.shared/AbstractClientTransport { // io.modelcontextprotocol.kotlin.sdk.client/SseClientTransport|null[0]

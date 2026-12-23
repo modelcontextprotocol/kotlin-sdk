@@ -304,13 +304,6 @@ In Ktor, register `mcpServerCard("/mcp/server-card", card)` alongside your `/mcp
 catalog entry at the public HTTPS card URL, and keep the card's identity and remote settings consistent
 with the live server. Both routes serve public metadata; never include credentials.
 
-On the client, use `ServerCardClient(engine).fetchAiCatalog("example.com")` and then call
-`fetchServerCard(entry)` for a selected `SERVER_CARD_MEDIA_TYPE` entry. Use a credential-free Ktor
-engine and apply your network policy to untrusted URLs. Pass a previous hosted result to revalidate
-it once stale. Use `trustedExtensionsInfo` only for the actual connection endpoint; inline cards,
-HTTP, and different-origin cards do not provide trusted extension metadata. The live protocol,
-not the card, is authoritative for runtime capabilities and access control.
-
 #### Prompts
 
 Prompts are user-controlled templates that clients discover via `prompts/list` and fetch with `prompts/get` when a user
