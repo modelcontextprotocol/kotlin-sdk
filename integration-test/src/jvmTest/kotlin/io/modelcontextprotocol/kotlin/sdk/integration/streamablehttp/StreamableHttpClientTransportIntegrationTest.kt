@@ -292,6 +292,40 @@ class StreamableHttpClientTransportIntegrationTest {
         }
     }
 
+    @Test
+    fun `client waits for a tool call that outlasts the engine default request timeout`() =
+        runIntegrationTest(timeout = 20.seconds) {
+            val server = Server(
+                Implementation("test-server", "1.0.0"),
+                ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools())),
+            )
+            server.addTool("slow", "Answers after a while") {
+                delay(1.seconds)
+                CallToolResult(listOf(TextContent("done")))
+            }
+            val ktorServer = embeddedServer(ServerCIO, host = HOST, port = 0) {
+                mcpStreamableHttp { server }
+            }.startSuspend(wait = false)
+            // Stands in for the engine default (15 seconds on CIO) with a shorter one.
+            val httpClient = HttpClient(ClientCIO) {
+                engine { requestTimeout = 300 }
+                install(SSE)
+            }
+            val client = Client(Implementation("test-client", "1.0.0"))
+            try {
+                val url = "http://$HOST:${ktorServer.actualPort()}$MCP_PATH"
+                client.connect(StreamableHttpClientTransport(httpClient, url))
+
+                val result = client.callTool("slow", emptyMap(), options = RequestOptions(timeout = 10.seconds))
+
+                (result.content.single() as TextContent).text shouldBe "done"
+            } finally {
+                client.close()
+                httpClient.close()
+                ktorServer.stopSuspend(1000, 2000)
+            }
+        }
+
     private fun withConnectedClient(
         getRoute: Route.() -> Unit,
         postRoute: Route.() -> Unit = { mcpPostRoute() },
