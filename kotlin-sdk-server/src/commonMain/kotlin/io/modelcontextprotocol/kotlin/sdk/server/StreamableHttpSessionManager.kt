@@ -92,11 +92,16 @@ internal class StreamableHttpSessionManager<T : Transport>(
 
     /**
      * Runs [block] with the transport of [sessionId] and keeps the session from expiring until it returns.
-     * Returns `false` without running [block] when no such session is open.
+     * Returns `false` without running [block] when no such session is open or [admits] turns it down, which
+     * leaves its idle timer as it was.
      */
-    suspend fun withSession(sessionId: String, block: suspend (T) -> Unit): Boolean {
+    suspend fun withSession(
+        sessionId: String,
+        admits: (T) -> Boolean = { true },
+        block: suspend (T) -> Unit,
+    ): Boolean {
         val session = sessions.value[sessionId]
-        if (session == null || !session.tryAcquire()) return false
+        if (session == null || !admits(session.transport) || !session.tryAcquire()) return false
         try {
             block(session.transport)
         } finally {
@@ -106,15 +111,16 @@ internal class StreamableHttpSessionManager<T : Transport>(
     }
 
     /**
-     * Returns the transport of [sessionId] and restarts its idle timer, or `null` when no such session is open.
+     * Returns the transport of [sessionId] and restarts its idle timer, or `null` when no such session is open
+     * or [admits] turns it down.
      *
      * Unlike [withSession], this does not keep the session from expiring afterwards. It serves GET streams:
      * the engine may never notice that the client of a stream went away, so a stream must not keep its
      * session open. Expiry closes the stream along with the session.
      */
-    fun touch(sessionId: String): T? {
+    fun touch(sessionId: String, admits: (T) -> Boolean = { true }): T? {
         val session = sessions.value[sessionId] ?: return null
-        return if (session.touch()) session.transport else null
+        return if (admits(session.transport) && session.touch()) session.transport else null
     }
 
     /** Forgets the session that [transport] serves as [sessionId]. Does nothing once it is gone. */
