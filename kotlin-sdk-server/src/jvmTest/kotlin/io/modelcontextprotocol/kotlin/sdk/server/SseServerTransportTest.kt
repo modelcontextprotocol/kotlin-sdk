@@ -2,6 +2,7 @@ package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.post
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
@@ -9,6 +10,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.application.install
+import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.UserIdPrincipal
+import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.bearer
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
@@ -61,6 +66,28 @@ class SseServerTransportTest {
                 setBody("x".repeat((MAX_BODY + 1).toInt()))
             }
             postResponse.status shouldBe HttpStatusCode.PayloadTooLarge
+        }
+    }
+
+    @Test
+    fun `SSE POST to a session opened by another principal is not found`() = testApplication {
+        application {
+            install(SSE)
+            install(Authentication) { bearer { authenticate { UserIdPrincipal(it.token) } } }
+            routing {
+                authenticate { mcp(enableDnsRebindingProtection = false) { testServer() } }
+            }
+        }
+
+        client.prepareGet("/") { bearerAuth("alice") }.execute { response ->
+            val sessionId = response.readSseSessionId().shouldNotBeNull()
+
+            val postResponse = client.post("/?sessionId=$sessionId") {
+                contentType(ContentType.Application.Json)
+                bearerAuth("bob")
+                setBody("""{"jsonrpc":"2.0","id":1,"method":"ping"}""")
+            }
+            postResponse.status shouldBe HttpStatusCode.NotFound
         }
     }
 

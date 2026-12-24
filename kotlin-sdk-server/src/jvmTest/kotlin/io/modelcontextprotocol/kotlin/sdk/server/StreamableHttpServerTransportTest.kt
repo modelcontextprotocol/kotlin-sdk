@@ -6,9 +6,11 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -23,9 +25,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
+import io.ktor.server.auth.UserIdPrincipal
+import io.ktor.server.auth.authentication
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.ServerSSESession
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -47,6 +53,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
@@ -57,8 +64,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -66,9 +76,12 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation as ClientContentNegotiation
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerContentNegotiation
@@ -175,6 +188,34 @@ class StreamableHttpServerTransportTest {
     }
 
     @Test
+    fun `a session answers only the principal that opened it`() = testApplication {
+        postEndpoint().answerRequests()
+        application { install(headerAuthentication()) }
+        val sessionId = client.initialize { bearerAuth("alice") }
+
+        val response = client.postMessages(sessionId, toolsList("1")) { bearerAuth("bob") }
+
+        response.status shouldBe HttpStatusCode.NotFound
+    }
+
+    @Test
+    fun `a handler sees the principal of its own call`() = testApplication {
+        val authenticated = CopyOnWriteArrayList<Any>()
+        val seen = CopyOnWriteArrayList<Any?>()
+        val session = testServer().createSession(postEndpoint())
+        application { install(headerAuthentication { UserIdPrincipal(it).also(authenticated::add) }) }
+        session.setRequestHandler<PingRequest>(Method.Defined.Ping) { _, extra ->
+            seen += extra.principal
+            EmptyResult()
+        }
+        val sessionId = client.initialize { bearerAuth("alice") }
+
+        client.postMessages(sessionId, PingRequest().toJSON()) { bearerAuth("alice") }
+
+        seen.single() shouldBeSameInstanceAs authenticated.last()
+    }
+
+    @Test
     fun `second initialization request returns JSON-RPC error with request id`() = testApplication {
         val client = jsonClient()
         postEndpoint().answerRequests()
@@ -191,6 +232,34 @@ class StreamableHttpServerTransportTest {
         val error = response.body<JSONRPCError>()
         error.id shouldBe secondRequest.id
         error.error.message shouldBe "Invalid Request: Server already initialized"
+    }
+
+    @Test
+    fun `only one of two concurrent initialization requests opens the session`() = testApplication {
+        val transport = postEndpoint()
+        transport.answerRequests()
+        val bothInside = CountDownLatch(1)
+        // Keeps the first request inside initialization until the second one has reached it.
+        transport.setSessionIdGenerator {
+            bothInside.await()
+            "session"
+        }
+
+        val statuses = coroutineScope {
+            val posts = List(2) {
+                async(Dispatchers.Default) {
+                    client.post(path) {
+                        streamableHeaders()
+                        setBody(encode(initializeRequest()))
+                    }.status
+                }
+            }
+            delay(100.milliseconds)
+            bothInside.countDown()
+            posts.awaitAll()
+        }
+
+        statuses shouldContainExactlyInAnyOrder listOf(HttpStatusCode.OK, HttpStatusCode.BadRequest)
     }
 
     @Test
@@ -568,6 +637,46 @@ class StreamableHttpServerTransportTest {
     }
 
     @Test
+    fun `GET SSE opens only for the principal that opened the session`() = testApplication {
+        application {
+            mcpStreamableHttp(mcpPath) { testServer() }
+            // After mcpStreamableHttp, whose session check must still see this plugin's principal.
+            routing { route(mcpPath) { install(headerAuthentication()) } }
+        }
+        val sessionId = client.initialize(endpoint = mcpPath) { bearerAuth("alice") }.shouldNotBeNull()
+
+        client.prepareGet(mcpPath) {
+            standaloneStreamHeaders(sessionId)
+            bearerAuth("alice")
+        }.execute { response -> response.status shouldBe HttpStatusCode.OK }
+        client.prepareGet(mcpPath) {
+            standaloneStreamHeaders(sessionId)
+            bearerAuth("bob")
+        }.execute { response -> response.status shouldBe HttpStatusCode.NotFound }
+    }
+
+    @Test
+    fun `POST of another principal is answered like a POST to an unknown session`() = testApplication {
+        application {
+            install(headerAuthentication())
+            mcpStreamableHttp(mcpPath) { testServer() }
+        }
+        val sessionId = client.initialize(endpoint = mcpPath) { bearerAuth("alice") }.shouldNotBeNull()
+        suspend fun postAsBob(session: String) = client.post(mcpPath) {
+            header(HttpHeaders.Host, "localhost")
+            streamableHeaders()
+            header(MCP_SESSION_ID_HEADER, session)
+            bearerAuth("bob")
+            setBody(encode(toolsList("1")))
+        }
+
+        val response = postAsBob(sessionId)
+
+        response.status shouldBe HttpStatusCode.NotFound
+        response.bodyAsText() shouldBe postAsBob("unknown").bodyAsText()
+    }
+
+    @Test
     fun `GET SSE reconnect after previous stream disconnects should succeed`() = testApplication {
         application {
             mcpStreamableHttp(mcpPath) { testServer() }
@@ -607,6 +716,14 @@ class StreamableHttpServerTransportTest {
         return transport
     }
 
+    /** Authenticates a call as the principal that [principal] makes of its `Authorization` header. */
+    private fun headerAuthentication(principal: (String) -> Any = ::UserIdPrincipal) =
+        createRouteScopedPlugin("HeaderAuthentication") {
+            onCall { call ->
+                call.request.headers[HttpHeaders.Authorization]?.let { call.authentication.principal(principal(it)) }
+            }
+        }
+
     /** Answers every request with an empty result. */
     private fun StreamableHttpServerTransport.answerRequests() = onMessage { message ->
         if (message is JSONRPCRequest) send(JSONRPCResponse(message.id, EmptyResult()))
@@ -620,10 +737,12 @@ class StreamableHttpServerTransportTest {
     private suspend fun HttpClient.initialize(
         request: JSONRPCRequest = initializeRequest(),
         endpoint: String = path,
+        block: HttpRequestBuilder.() -> Unit = {},
     ): String? {
         val response = post(endpoint) {
             header(HttpHeaders.Host, "localhost")
             streamableHeaders()
+            block()
             setBody(encode(request))
         }
         response.status shouldBe HttpStatusCode.OK

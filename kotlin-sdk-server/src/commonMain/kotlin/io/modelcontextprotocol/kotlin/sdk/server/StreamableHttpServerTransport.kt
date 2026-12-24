@@ -1,5 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.BadContentTypeFormatException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -7,6 +8,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.parseHeaderValue
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.auth.principal
 import io.ktor.server.request.contentType
 import io.ktor.server.request.header
 import io.ktor.server.request.httpMethod
@@ -16,7 +18,9 @@ import io.ktor.server.response.respondText
 import io.ktor.server.sse.ServerSSESession
 import io.ktor.util.AttributeKey
 import io.ktor.util.collections.ConcurrentMap
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestPrincipal
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.DEFAULT_NEGOTIATED_PROTOCOL_VERSION
@@ -51,6 +55,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+
+private val logger = KotlinLogging.logger {}
 
 internal const val MCP_SESSION_ID_HEADER = "mcp-session-id"
 
@@ -103,6 +109,7 @@ private class StreamRequests(val ids: List<RequestId>) {
  * - Session ID is generated and included in response headers
  * - Session ID is always included in initialization responses
  * - Requests with invalid session IDs are rejected with 404 Not Found
+ * - Requests whose first principal does not equal the one that initialized the session are rejected with 404 Not Found
  * - Non-initialization requests without a session ID are rejected with 400 Bad Request
  * - State is maintained in-memory (connections, message history)
  *
@@ -203,6 +210,9 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     /** Session identifier assigned after initialization in stateful mode, or `null` in stateless mode. */
     public var sessionId: String? = null
         private set
+
+    /** Principal of the call that initialized the session. */
+    private var owner: Any? = null
 
     private var sessionIdGenerator: (() -> String)? = { Uuid.random().toString() }
     private var onSessionInitialized: ((sessionId: String) -> Unit)? = null
@@ -454,12 +464,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
             if (isInitializationRequest) {
                 if (initialized.load() && sessionId != null) {
-                    call.reject(
-                        HttpStatusCode.BadRequest,
-                        RPCError.ErrorCode.INVALID_REQUEST,
-                        "Invalid Request: Server already initialized",
-                        initializationRequest.id,
-                    )
+                    call.rejectAlreadyInitialized(initializationRequest.id)
                     return
                 }
                 if (!validateProtocolVersion(call, initializationRequest.id)) return
@@ -473,11 +478,17 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                     return
                 }
 
-                sessionMutex.withLock {
-                    if (sessionId != null) return@withLock
+                val accepted = sessionMutex.withLock {
+                    if (sessionId != null) return@withLock false
+                    owner = call.principal<Any>()
                     sessionId = sessionIdGenerator?.invoke()
                     initialized.store(true)
                     sessionId?.let { onSessionInitialized?.invoke(it) }
+                    true
+                }
+                if (!accepted) {
+                    call.rejectAlreadyInitialized(initializationRequest.id)
+                    return
                 }
             } else {
                 val requestId = messages.filterIsInstance<JSONRPCRequest>().firstOrNull()?.id
@@ -487,7 +498,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             val hasRequest = messages.any { it is JSONRPCRequest }
             if (!hasRequest) {
                 call.respond(HttpStatusCode.Accepted)
-                messages.forEach { message -> _onMessage(message) }
+                deliver(messages, call)
                 // A cancellation may target a request still awaiting delivery on a JSON-mode POST;
                 // retire it so that POST completes instead of waiting for a response that never comes.
                 retireCancelledJsonRequests(messages)
@@ -551,7 +562,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
             if (pendingPost == null) {
                 // SSE mode: responses are emitted onto this call's SSE stream by send().
-                messages.forEach { message -> _onMessage(message) }
+                deliver(messages, call)
                 return
             }
 
@@ -559,7 +570,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             // implies the responses were produced. Suspend until send() has collected a response for
             // every request in this POST. A client disconnect or transport close cancels this call.
             try {
-                messages.forEach { message -> _onMessage(message) }
+                deliver(messages, call)
                 retireCancelledJsonRequests(messages)
                 val responses = pendingPost.await()
                 sessionId?.let { call.response.header(MCP_SESSION_ID_HEADER, it) }
@@ -589,6 +600,14 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 "Parse error: ${e.message}",
             )
             _onError(e)
+        }
+    }
+
+    @OptIn(InternalMcpApi::class)
+    private suspend fun deliver(messages: List<JSONRPCMessage>, call: ApplicationCall) {
+        val principal = call.principal<Any>()
+        messages.forEach { message ->
+            withContext(RequestPrincipal(message, principal)) { _onMessage(message) }
         }
     }
 
@@ -752,11 +771,18 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         }
 
         // A closed transport's session has ended, and the spec requires 404 for it.
-        if (headerId != sessionId || closed.load()) {
+        if (headerId != sessionId || closed.load() || !admits(call)) {
             call.rejectSessionNotFound(id)
             return false
         }
         return true
+    }
+
+    /** Whether [call] has the principal that initialized the session; a mismatch is logged. */
+    internal fun admits(call: ApplicationCall): Boolean {
+        if (call.principal<Any>() == owner) return true
+        logger.warn { "Rejecting a request for session $sessionId: its principal does not equal the session's" }
+        return false
     }
 
     internal suspend fun validateProtocolVersion(call: ApplicationCall, id: RequestId? = null): Boolean {
@@ -973,6 +999,15 @@ internal suspend fun ApplicationCall.reject(
 /** Answers a request for a session that does not exist or has ended. */
 internal suspend fun ApplicationCall.rejectSessionNotFound(id: RequestId? = null) {
     reject(HttpStatusCode.NotFound, REQUEST_TIMEOUT, "Session not found", id)
+}
+
+private suspend fun ApplicationCall.rejectAlreadyInitialized(id: RequestId) {
+    reject(
+        HttpStatusCode.BadRequest,
+        RPCError.ErrorCode.INVALID_REQUEST,
+        "Invalid Request: Server already initialized",
+        id,
+    )
 }
 
 /** Answers `406 Not Acceptable` and returns `false` unless the `Accept` header admits `text/event-stream`. */

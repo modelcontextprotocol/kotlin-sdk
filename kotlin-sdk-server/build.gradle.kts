@@ -13,6 +13,7 @@ kotlin {
                 api(project(":kotlin-sdk-core"))
                 api(libs.ktor.server.core)
                 api(libs.ktor.server.sse)
+                implementation(libs.ktor.server.auth)
                 implementation(libs.ktor.server.content.negotiation)
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.ktor.serialization)

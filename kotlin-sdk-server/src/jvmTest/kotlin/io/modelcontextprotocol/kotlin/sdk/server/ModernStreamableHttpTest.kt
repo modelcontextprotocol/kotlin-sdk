@@ -17,10 +17,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.auth.UserIdPrincipal
+import io.ktor.server.auth.authentication
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
+import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
@@ -65,6 +70,21 @@ class ModernStreamableHttpTest {
 
         response.status shouldBe HttpStatusCode.OK
         response.bodyAsText() shouldContain "echoed"
+    }
+
+    @Test
+    fun `a request-scoped handler sees the principal of its call`() = testApplication {
+        serve {
+            val caller = currentRequestHandlerExtra()?.principal as? UserIdPrincipal
+            CallToolResult(content = listOf(TextContent("caller=${caller?.name}")))
+        }
+        application {
+            install(
+                createApplicationPlugin("Alice") { onCall { it.authentication.principal(UserIdPrincipal("alice")) } },
+            )
+        }
+
+        post(callTool("echo")).bodyAsText() shouldContain "caller=alice"
     }
 
     @Test
