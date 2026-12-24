@@ -6,7 +6,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -21,6 +20,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpError
@@ -32,14 +32,17 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -50,6 +53,7 @@ private const val SESSION_ID_HEADER = "mcp-session-id"
 private const val SESSION_ID = "test-session-id"
 private const val MAX_INLINE_SSE_EVENT_SIZE = 16 * 1024 * 1024
 
+@OptIn(ExperimentalMcpApi::class)
 class StreamableHttpClientTransportTest {
 
     private val request = JSONRPCRequest(id = "req-1", method = "test")
@@ -127,6 +131,22 @@ class StreamableHttpClientTransportTest {
     }
 
     @Test
+    fun `terminateSession should throw without calling onError and retain the session on failure`() = runTest {
+        val transport = transportWithSession(deleteStatus = HttpStatusCode.ServiceUnavailable)
+        try {
+            val exception = shouldThrow<StreamableHttpError> { transport.terminateSession() }
+
+            exception.code shouldBe 503
+            requests.last().method shouldBe HttpMethod.Delete
+            requests.last().headers[SESSION_ID_HEADER] shouldBe SESSION_ID
+            transport.sessionId shouldBe SESSION_ID
+            errors.shouldBeEmpty()
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
     fun `should send the protocol version header once it is set`() = runTest {
         val headers = postHeaders(JSONRPCNotification(method = "test")) { protocolVersion = "2025-06-18" }
 
@@ -195,34 +215,20 @@ class StreamableHttpClientTransportTest {
     }
 
     @Test
-    fun `should send MCP method and name headers from name`() = runTest {
-        val headers = postHeaders(
-            JSONRPCRequest(
-                id = "test-id",
-                method = "tools/call",
-                params = buildJsonObject {
-                    put("name", "read_file")
-                    putJsonObject("arguments") { put("path", "README.md") }
-                },
-            ),
-        )
-
-        headers["Mcp-Method"] shouldBe "tools/call"
-        headers["Mcp-Name"] shouldBe "read_file"
-    }
-
-    @Test
-    fun `should send MCP name header from URI`() = runTest {
-        val headers = postHeaders(
-            JSONRPCRequest(
-                id = "test-id",
-                method = "resources/read",
-                params = buildJsonObject { put("uri", "file:///README.md") },
-            ),
-        )
-
-        headers["Mcp-Method"] shouldBe "resources/read"
-        headers["Mcp-Name"] shouldBe "file:///README.md"
+    fun `should send MCP method and name headers on a modern request`() = runTest {
+        listOf(
+            modernRequest("tools/call", buildJsonObject { put("name", "read_file") }) to "read_file",
+            modernRequest("resources/read", buildJsonObject { put("uri", "file:///README.md") }) to "file:///README.md",
+            modernRequest("prompts/get", buildJsonObject { put("name", "code_review") }) to "code_review",
+            modernRequest("resources/subscribe", buildJsonObject { put("uri", "file:///README.md") }) to null,
+            modernRequest("tools/list", buildJsonObject { put("cursor", "next-page") }) to null,
+        ).forEach { (request, expectedName) ->
+            withClue(request.method) {
+                val headers = postHeaders(request)
+                headers["Mcp-Method"] shouldBe request.method
+                headers["Mcp-Name"] shouldBe expectedName
+            }
+        }
     }
 
     @Test
@@ -234,38 +240,51 @@ class StreamableHttpClientTransportTest {
             "=?base64?literal?=" to "=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?=",
         ).forEach { (name, expectedHeader) ->
             withClue(name) {
-                val headers = postHeaders(
-                    JSONRPCRequest(
-                        id = "test-id",
-                        method = "tools/call",
-                        params = buildJsonObject {
-                            put("name", name)
-                        },
-                    ),
-                )
+                val headers = postHeaders(modernRequest("tools/call", buildJsonObject { put("name", name) }))
                 headers["Mcp-Name"] shouldBe expectedHeader
             }
         }
     }
 
     @Test
-    fun `should send only the MCP method header for notifications without params`() = runTest {
-        val headers = postHeaders(JSONRPCNotification(method = "notifications/tools/list_changed"))
-
-        headers["Mcp-Method"] shouldBe "notifications/tools/list_changed"
-        headers["Mcp-Name"].shouldBeNull()
-    }
-
-    @Test
-    fun `should omit MCP standard headers for responses`() = runTest {
-        val headers = postHeaders(JSONRPCResponse(id = RequestId.StringId("test-id")))
+    fun `should omit MCP standard headers on a request without a protocol version claim`() = runTest {
+        val headers = postHeaders(
+            JSONRPCRequest(
+                id = "test-id",
+                method = "tools/call",
+                params = buildJsonObject {
+                    put("name", "read_file")
+                    putJsonObject("_meta") { put("progressToken", 1) }
+                },
+            ),
+        )
 
         headers["Mcp-Method"].shouldBeNull()
         headers["Mcp-Name"].shouldBeNull()
     }
 
     @Test
-    fun `should fail the send and report the error when a JSON response is invalid`() = runTest {
+    fun `should omit MCP standard headers on messages other than requests`() = runTest {
+        listOf(
+            JSONRPCNotification(
+                method = "notifications/resources/updated",
+                params = buildJsonObject {
+                    put("uri", "file:///README.md")
+                    putJsonObject("_meta") { put(PROTOCOL_VERSION_META_KEY, LATEST_MODERN_VERSION) }
+                },
+            ),
+            JSONRPCResponse(id = RequestId.StringId("test-id")),
+        ).forEach { message ->
+            withClue(message) {
+                val headers = postHeaders(message)
+                headers["Mcp-Method"].shouldBeNull()
+                headers["Mcp-Name"].shouldBeNull()
+            }
+        }
+    }
+
+    @Test
+    fun `should fail the send without calling onError when a JSON response is invalid`() = runTest {
         val transport = createTransport {
             respond(
                 "this is not valid json",
@@ -274,12 +293,55 @@ class StreamableHttpClientTransportTest {
             )
         }
         transport.start()
+        try {
+            val exception = shouldThrow<McpException> { transport.send(request) }
 
-        val exception = shouldThrow<McpException> { transport.send(request) }
+            exception.code shouldBe RPCError.ErrorCode.INTERNAL_ERROR
+            exception.cause.shouldBeInstanceOf<IllegalArgumentException>()
+            errors.shouldBeEmpty()
+        } finally {
+            transport.close()
+        }
+    }
 
-        exception.code shouldBe RPCError.ErrorCode.INTERNAL_ERROR
-        errors.first() shouldBeSameInstanceAs exception.cause
-        transport.close()
+    @Test
+    fun `should fail the send without calling onError for an HTTP error status`() = runTest {
+        val transport = createTransport { respond("Server failed", HttpStatusCode.InternalServerError) }
+        transport.start()
+        try {
+            val exception = shouldThrow<McpException> { transport.send(request) }
+
+            exception.cause.shouldBeInstanceOf<StreamableHttpError>().code shouldBe 500
+            errors.shouldBeEmpty()
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
+    fun `should fail the send without calling onError for an unexpected content type`() = runTest {
+        val transport = createTransport {
+            respond("not JSON", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/plain"))
+        }
+        transport.start()
+        try {
+            val exception = shouldThrow<McpException> { transport.send(request) }
+
+            exception.cause.shouldBeInstanceOf<StreamableHttpError>().code shouldBe -1
+            errors.shouldBeEmpty()
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
+    fun `should fail the send without calling onError for invalid inline SSE JSON`() = runTest {
+        val exception = shouldThrow<McpException> {
+            sendWithInlineSse(sseEvent("event: message", "data: not JSON"))
+        }
+
+        exception.cause.shouldBeInstanceOf<IllegalArgumentException>()
+        errors.shouldBeEmpty()
     }
 
     @Test
@@ -332,7 +394,7 @@ class StreamableHttpClientTransportTest {
         }
 
         exception.cause.shouldBeInstanceOf<TooLongFrameException>()
-        errors.single().shouldBeInstanceOf<TooLongFrameException>()
+        errors.shouldBeEmpty()
         messages.shouldBeEmpty()
     }
 
@@ -368,6 +430,15 @@ class StreamableHttpClientTransportTest {
         transport.sessionId shouldBe SESSION_ID
         return transport
     }
+
+    /** A request carrying the protocol version claim that marks it as modern-era. */
+    private fun modernRequest(method: String, params: JsonObject): JSONRPCRequest = JSONRPCRequest(
+        id = "test-id",
+        method = method,
+        params = JsonObject(
+            params + ("_meta" to buildJsonObject { put(PROTOCOL_VERSION_META_KEY, LATEST_MODERN_VERSION) }),
+        ),
+    )
 
     private suspend fun postHeaders(
         message: JSONRPCMessage,

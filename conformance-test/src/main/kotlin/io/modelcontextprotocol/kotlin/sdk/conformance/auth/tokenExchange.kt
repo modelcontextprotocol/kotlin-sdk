@@ -9,6 +9,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.isSuccess
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.URI
@@ -46,6 +48,7 @@ internal suspend fun followAuthorizationRedirect(
     authUrl: String,
     expectedCallbackUrl: String,
     expectedState: String,
+    asMetadata: JsonObject,
 ): String {
     val response = httpClient.get(authUrl)
 
@@ -62,14 +65,23 @@ internal suspend fun followAuthorizationRedirect(
         }
 
         val uri = URI(location)
-        val queryParams = uri.query?.split("&")?.mapNotNull {
-            val parts = it.split("=", limit = 2)
-            if (parts.size == 2) parts[0] to java.net.URLDecoder.decode(parts[1], "UTF-8") else null
+        val queryParams = uri.rawQuery?.split("&")?.mapNotNull {
+            val parts = it.split("=", limit = 2).map { part -> java.net.URLDecoder.decode(part, Charsets.UTF_8) }
+            if (parts.size == 2) parts[0] to parts[1] else null
         }?.toMap() ?: emptyMap()
 
         val returnedState = queryParams["state"]
         require(returnedState == expectedState) {
             "State parameter mismatch in authorization redirect"
+        }
+
+        // RFC 9207: compared as exact strings, without normalization.
+        val issuer = asMetadata["issuer"]?.jsonPrimitive?.content
+        val issAdvertised =
+            asMetadata["authorization_response_iss_parameter_supported"]?.jsonPrimitive?.booleanOrNull == true
+        when (val iss = queryParams["iss"]) {
+            null -> require(!issAdvertised) { "Authorization response lacks the iss parameter the server advertised" }
+            else -> require(iss == issuer) { "Authorization response iss '$iss' does not match issuer '$issuer'" }
         }
 
         return queryParams["code"] ?: error("No authorization code in redirect response")

@@ -37,7 +37,13 @@ internal suspend fun discoverOAuthMetadata(
     val authServer = resourceMeta["authorization_servers"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content
 
     val oauthMeta = if (authServer != null) {
-        fetchOAuthMetadata(httpClient, authServer)
+        fetchOAuthMetadata(httpClient, authServer).also { metadata ->
+            // RFC 8414 §3.3: the issuer must be the one the well-known URL was built from.
+            val issuer = metadata["issuer"]?.jsonPrimitive?.content
+            require(issuer == authServer) {
+                "Authorization server metadata names issuer '$issuer', expected '$authServer'"
+            }
+        }
     } else {
         // Fallback: try well-known on server URL origin
         val origin = extractOrigin(serverUrl)

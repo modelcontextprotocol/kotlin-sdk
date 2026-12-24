@@ -8,10 +8,14 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -125,6 +129,15 @@ class AbstractClientTransportTest {
     }
 
     @Test
+    fun `should explain the observed state when checkState fails`() {
+        transport.forceState(ClientTransportState.Stopped)
+
+        shouldThrow<IllegalStateException> {
+            transport.testCheckState(ClientTransportState.Operational)
+        }.message shouldBe "Expected transport state Operational, but found Stopped"
+    }
+
+    @Test
     fun `should pass message and options to performSend`() = runTest {
         val message = PingRequest().toJSON()
         val options = TransportSendOptions()
@@ -134,6 +147,18 @@ class AbstractClientTransportTest {
 
         transport.sentMessages shouldBe listOf(message)
         transport.lastSendOptions shouldBeSameInstanceAs options
+    }
+
+    @Test
+    fun `should answer a message received during initialization once OPERATIONAL`() = runTest {
+        val request = PingRequest().toJSON()
+        val response = JSONRPCResponse(request.id)
+        transport.onMessage { transport.send(response) }
+        transport.receiveDuringInitialize = request
+
+        transport.start()
+
+        transport.sentMessages shouldBe listOf(response)
     }
 
     @Test
@@ -162,7 +187,7 @@ class AbstractClientTransportTest {
     }
 
     @Test
-    fun `should call onError and rethrow as-is when performSend throws McpException`() = runTest {
+    fun `should rethrow McpException without calling onError`() = runTest {
         val errors = mutableListOf<Throwable>()
         transport.onError { errors += it }
         val failure = McpException(RPCError.ErrorCode.INTERNAL_ERROR, "Send failed")
@@ -170,11 +195,11 @@ class AbstractClientTransportTest {
         transport.start()
 
         shouldThrow<McpException> { transport.send(PingRequest().toJSON()) } shouldBeSameInstanceAs failure
-        errors shouldBe listOf(failure)
+        errors shouldBe emptyList()
     }
 
     @Test
-    fun `should call onError and wrap in INTERNAL_ERROR when performSend throws non-MCP exception`() = runTest {
+    fun `should wrap non-MCP send exceptions without calling onError`() = runTest {
         val errors = mutableListOf<Throwable>()
         transport.onError { errors += it }
         val failure = TestException("Network error")
@@ -185,7 +210,7 @@ class AbstractClientTransportTest {
 
         exception.code shouldBe RPCError.ErrorCode.INTERNAL_ERROR
         exception.cause shouldBeSameInstanceAs failure
-        errors shouldBe listOf(failure)
+        errors shouldBe emptyList()
     }
 
     @Test
@@ -218,6 +243,7 @@ class AbstractClientTransportTest {
         var initializeFailure: Exception? = null
         var closeFailure: Exception? = null
         var sendFailure: Exception? = null
+        var receiveDuringInitialize: JSONRPCMessage? = null
 
         val currentState: ClientTransportState
             get() = state
@@ -225,6 +251,15 @@ class AbstractClientTransportTest {
         override suspend fun initialize() {
             initializeCalled = true
             initializeFailure?.let { throw it }
+            receiveDuringInitialize?.let { message ->
+                CoroutineScope(UnconfinedTestDispatcher()).launch {
+                    try {
+                        _onMessage(message)
+                    } catch (e: McpException) {
+                        _onError(e)
+                    }
+                }
+            }
         }
 
         override suspend fun performSend(message: JSONRPCMessage, options: TransportSendOptions?) {
@@ -241,6 +276,8 @@ class AbstractClientTransportTest {
         fun testStateTransition(from: ClientTransportState, to: ClientTransportState) = stateTransition(from, to)
 
         fun forceState(newState: ClientTransportState) = updateState(newState)
+
+        fun testCheckState(expected: ClientTransportState) = checkState(expected)
     }
 
     private class TestException(message: String) : Exception(message)

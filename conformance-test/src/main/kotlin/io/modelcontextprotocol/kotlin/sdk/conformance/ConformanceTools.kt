@@ -1,10 +1,12 @@
 package io.modelcontextprotocol.kotlin.sdk.conformance
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.AudioContent
 import io.modelcontextprotocol.kotlin.sdk.types.BooleanSchema
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.DoubleSchema
@@ -17,8 +19,12 @@ import io.modelcontextprotocol.kotlin.sdk.types.LegacyTitledEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingLevel
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.McpException
+import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.MissingRequiredClientCapabilityData
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.SamplingMessage
 import io.modelcontextprotocol.kotlin.sdk.types.StringSchema
@@ -29,11 +35,18 @@ import io.modelcontextprotocol.kotlin.sdk.types.TitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
+import io.modelcontextprotocol.kotlin.sdk.types.missingIn
+import io.modelcontextprotocol.kotlin.sdk.types.toEnvelopeOrNull
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import kotlin.time.Duration.Companion.milliseconds
 
 // Minimal 1x1 PNG (base64)
@@ -242,6 +255,11 @@ fun Server.registerConformanceTools() {
         name = "test_elicitation_sep1330_enums",
         description = "test_elicitation_sep1330_enums",
     ) {
+        @Suppress("DEPRECATION")
+        val legacyEnum = LegacyTitledEnumSchema(
+            enumValues = listOf("opt1", "opt2", "opt3"),
+            enumNames = listOf("Option One", "Option Two", "Option Three"),
+        )
         val schema = ElicitRequestParams.RequestedSchema(
             properties = mapOf(
                 // Untitled single-select
@@ -257,12 +275,7 @@ fun Server.registerConformanceTools() {
                     ),
                 ),
                 // Legacy titled (deprecated) — uses enum + enumNames
-                @Suppress("DEPRECATION")
-                "legacyEnum"
-                    to LegacyTitledEnumSchema(
-                        enumValues = listOf("opt1", "opt2", "opt3"),
-                        enumNames = listOf("Option One", "Option Two", "Option Three"),
-                    ),
+                "legacyEnum" to legacyEnum,
                 // Untitled multi-select
                 "untitledMulti" to UntitledMultiSelectEnumSchema(
                     items = UntitledMultiSelectEnumSchema.Items(
@@ -385,31 +398,34 @@ fun Server.registerConformanceTools() {
         )
     }
 
-    // 16. json_schema_2020_12_tool — SEP-1613
+    // 16. json_schema_2020_12_tool — SEP-1613, SEP-2106
     addTool(
         name = "json_schema_2020_12_tool",
-        description = "Tool with JSON Schema 2020-12 features for conformance testing (SEP-1613)",
+        description = "Tool with JSON Schema 2020-12 features for conformance testing (SEP-1613, SEP-2106)",
         inputSchema = ToolSchema(
+            schema = "https://json-schema.org/draft/2020-12/schema",
+            defs = buildJsonObject {
+                putJsonObject("address") {
+                    put($$"$anchor", "addressDef")
+                    put("type", "object")
+                    putJsonObject("properties") {
+                        putJsonObject("street") { put("type", "string") }
+                        putJsonObject("city") { put("type", "string") }
+                    }
+                }
+            },
             properties = buildJsonObject {
-                put(
-                    "name",
-                    buildJsonObject {
-                        put("type", JsonPrimitive("string"))
-                    },
-                )
-                put(
-                    "address",
-                    buildJsonObject {
-                        put("type", JsonPrimitive("object"))
-                        put(
-                            "properties",
-                            buildJsonObject {
-                                put("street", buildJsonObject { put("type", JsonPrimitive("string")) })
-                                put("city", buildJsonObject { put("type", JsonPrimitive("string")) })
-                            },
-                        )
-                    },
-                )
+                putJsonObject("name") { put("type", "string") }
+                putJsonObject("address") { put($$"$ref", $$"#/$defs/address") }
+                putJsonObject("contactMethod") {
+                    put("type", "string")
+                    putJsonArray("enum") {
+                        add("phone")
+                        add("email")
+                    }
+                }
+                putJsonObject("phone") { put("type", "string") }
+                putJsonObject("email") { put("type", "string") }
             },
         ),
     ) { request ->
@@ -450,5 +466,79 @@ fun Server.registerConformanceTools() {
         description = "Simple test tool for auth scenarios",
     ) {
         CallToolResult(listOf(TextContent("Test tool executed successfully")))
+    }
+
+    registerStatelessDiagnosticTools()
+
+    addTool(
+        name = "test_x_mcp_header",
+        description = "Tests SEP-2243 Mcp-Param-* server-side validation",
+        inputSchema = ToolSchema(
+            properties = buildJsonObject {
+                putJsonObject("region") {
+                    put("type", "string")
+                    put("description", "Mirrored into Mcp-Param-Region")
+                    put("x-mcp-header", "Region")
+                }
+                putJsonObject("level") {
+                    put("type", "integer")
+                    put("description", "Not mirrored")
+                }
+            },
+        ),
+    ) { request ->
+        val region = request.arguments?.get("region")?.jsonPrimitive?.content ?: "<none>"
+        CallToolResult(listOf(TextContent("region=$region")))
+    }
+}
+
+@OptIn(ExperimentalMcpApi::class)
+private fun Server.registerStatelessDiagnosticTools() {
+    addTool(
+        name = "test_missing_capability",
+        description = "Requires the sampling client capability",
+    ) { request ->
+        val declared = request.meta?.toEnvelopeOrNull()?.clientCapabilities
+        if (declared != null) {
+            ClientCapabilities(sampling = ClientCapabilities.sampling).missingIn(declared)?.let { missing ->
+                throw McpException(
+                    code = RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY,
+                    message = "test_missing_capability needs the sampling capability",
+                    data = McpJson.encodeToJsonElement(MissingRequiredClientCapabilityData(missing)),
+                )
+            }
+        }
+        createMessage(
+            CreateMessageRequest(
+                CreateMessageRequestParams(
+                    maxTokens = 16,
+                    messages = listOf(SamplingMessage(Role.User, listOf(TextContent("Reply with the word: pong")))),
+                ),
+            ),
+        )
+        CallToolResult(listOf(TextContent("Sampling round-trip complete")))
+    }
+
+    addTool(
+        name = "test_streaming_elicitation",
+        description = "Answers with a result only, never a server-initiated request",
+    ) {
+        CallToolResult(listOf(TextContent("Result frames only")))
+    }
+
+    addTool(
+        name = "test_logging_tool",
+        description = "Logs through the request, which delivers only at the logLevel the request set",
+    ) {
+        sendLoggingMessage(
+            LoggingMessageNotification(
+                LoggingMessageNotificationParams(
+                    level = LoggingLevel.Info,
+                    data = JsonPrimitive("test_logging_tool ran"),
+                    logger = "conformance",
+                ),
+            ),
+        )
+        CallToolResult(listOf(TextContent("Logged at info")))
     }
 }
