@@ -64,8 +64,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -74,9 +77,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation as ClientContentNegotiation
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerContentNegotiation
@@ -227,6 +232,34 @@ class StreamableHttpServerTransportTest {
         val error = response.body<JSONRPCError>()
         error.id shouldBe secondRequest.id
         error.error.message shouldBe "Invalid Request: Server already initialized"
+    }
+
+    @Test
+    fun `only one of two concurrent initialization requests opens the session`() = testApplication {
+        val transport = postEndpoint()
+        transport.answerRequests()
+        val bothInside = CountDownLatch(1)
+        // Keeps the first request inside initialization until the second one has reached it.
+        transport.setSessionIdGenerator {
+            bothInside.await()
+            "session"
+        }
+
+        val statuses = coroutineScope {
+            val posts = List(2) {
+                async(Dispatchers.Default) {
+                    client.post(path) {
+                        streamableHeaders()
+                        setBody(encode(initializeRequest()))
+                    }.status
+                }
+            }
+            delay(100.milliseconds)
+            bothInside.countDown()
+            posts.awaitAll()
+        }
+
+        statuses shouldContainExactlyInAnyOrder listOf(HttpStatusCode.OK, HttpStatusCode.BadRequest)
     }
 
     @Test
@@ -620,6 +653,27 @@ class StreamableHttpServerTransportTest {
             standaloneStreamHeaders(sessionId)
             bearerAuth("bob")
         }.execute { response -> response.status shouldBe HttpStatusCode.NotFound }
+    }
+
+    @Test
+    fun `POST of another principal is answered like a POST to an unknown session`() = testApplication {
+        application {
+            install(headerAuthentication())
+            mcpStreamableHttp(mcpPath) { testServer() }
+        }
+        val sessionId = client.initialize(endpoint = mcpPath) { bearerAuth("alice") }.shouldNotBeNull()
+        suspend fun postAsBob(session: String) = client.post(mcpPath) {
+            header(HttpHeaders.Host, "localhost")
+            streamableHeaders()
+            header(MCP_SESSION_ID_HEADER, session)
+            bearerAuth("bob")
+            setBody(encode(toolsList("1")))
+        }
+
+        val response = postAsBob(sessionId)
+
+        response.status shouldBe HttpStatusCode.NotFound
+        response.bodyAsText() shouldBe postAsBob("unknown").bodyAsText()
     }
 
     @Test

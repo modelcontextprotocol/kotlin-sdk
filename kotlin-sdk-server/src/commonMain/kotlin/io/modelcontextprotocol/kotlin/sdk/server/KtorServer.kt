@@ -541,14 +541,15 @@ private fun ApplicationRequest.sessionId(): String? = header(MCP_SESSION_ID_HEAD
 
 /**
  * Runs [block] with the transport of the session named by the `Mcp-Session-Id` header, keeping that session from
- * expiring until [block] returns. Rejects the call when the header is missing or names no open session.
+ * expiring until [block] returns. Rejects the call when the header is missing or names no open session of its
+ * principal.
  */
 private suspend fun ApplicationCall.withStreamableSession(
     sessions: StreamableHttpSessionManager<StreamableHttpServerTransport>,
     block: suspend (StreamableHttpServerTransport) -> Unit,
 ) {
     val sessionId = sessionIdOrReject() ?: return
-    if (!sessions.withSession(sessionId, block)) rejectSessionNotFound()
+    if (!sessions.withSession(sessionId, { it.admits(this) }, block)) rejectSessionNotFound()
 }
 
 /** Returns the `Mcp-Session-Id` header, or answers `400 Bad Request` and returns `null` when it is missing. */
@@ -646,12 +647,12 @@ private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<
             if (!call.validateAcceptsEventStream()) return@on
             val sessionId = call.sessionIdOrReject() ?: return@on
             // Touched so that the session cannot expire before sse {} runs.
-            val transport = sessions.touch(sessionId)
+            val transport = sessions.touch(sessionId) { it.admits(call) }
             if (transport == null) {
                 call.rejectSessionNotFound()
                 return@on
             }
-            if (!transport.validateSession(call) || !transport.validateProtocolVersion(call)) return@on
+            if (!transport.validateProtocolVersion(call)) return@on
             call.response.header(MCP_SESSION_ID_HEADER, sessionId)
         }
     }

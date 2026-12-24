@@ -464,12 +464,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
             if (isInitializationRequest) {
                 if (initialized.load() && sessionId != null) {
-                    call.reject(
-                        HttpStatusCode.BadRequest,
-                        RPCError.ErrorCode.INVALID_REQUEST,
-                        "Invalid Request: Server already initialized",
-                        initializationRequest.id,
-                    )
+                    call.rejectAlreadyInitialized(initializationRequest.id)
                     return
                 }
                 if (!validateProtocolVersion(call, initializationRequest.id)) return
@@ -483,12 +478,17 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                     return
                 }
 
-                sessionMutex.withLock {
-                    if (sessionId != null) return@withLock
+                val accepted = sessionMutex.withLock {
+                    if (sessionId != null) return@withLock false
                     owner = call.principal<Any>()
                     sessionId = sessionIdGenerator?.invoke()
                     initialized.store(true)
                     sessionId?.let { onSessionInitialized?.invoke(it) }
+                    true
+                }
+                if (!accepted) {
+                    call.rejectAlreadyInitialized(initializationRequest.id)
+                    return
                 }
             } else {
                 val requestId = messages.filterIsInstance<JSONRPCRequest>().firstOrNull()?.id
@@ -745,7 +745,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         }
     }
 
-    internal suspend fun validateSession(call: ApplicationCall, id: RequestId? = null): Boolean {
+    private suspend fun validateSession(call: ApplicationCall, id: RequestId? = null): Boolean {
         if (sessionIdGenerator == null) return true
 
         if (!initialized.load()) {
@@ -771,16 +771,18 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         }
 
         // A closed transport's session has ended, and the spec requires 404 for it.
-        if (headerId != sessionId || closed.load()) {
-            call.rejectSessionNotFound(id)
-            return false
-        }
-        if (call.principal<Any>() != owner) {
-            logger.warn { "Rejecting a request for session $sessionId: its principal does not equal the session's" }
+        if (headerId != sessionId || closed.load() || !admits(call)) {
             call.rejectSessionNotFound(id)
             return false
         }
         return true
+    }
+
+    /** Whether [call] has the principal that initialized the session; a mismatch is logged. */
+    internal fun admits(call: ApplicationCall): Boolean {
+        if (call.principal<Any>() == owner) return true
+        logger.warn { "Rejecting a request for session $sessionId: its principal does not equal the session's" }
+        return false
     }
 
     internal suspend fun validateProtocolVersion(call: ApplicationCall, id: RequestId? = null): Boolean {
@@ -997,6 +999,15 @@ internal suspend fun ApplicationCall.reject(
 /** Answers a request for a session that does not exist or has ended. */
 internal suspend fun ApplicationCall.rejectSessionNotFound(id: RequestId? = null) {
     reject(HttpStatusCode.NotFound, REQUEST_TIMEOUT, "Session not found", id)
+}
+
+private suspend fun ApplicationCall.rejectAlreadyInitialized(id: RequestId) {
+    reject(
+        HttpStatusCode.BadRequest,
+        RPCError.ErrorCode.INVALID_REQUEST,
+        "Invalid Request: Server already initialized",
+        id,
+    )
 }
 
 /** Answers `406 Not Acceptable` and returns `false` unless the `Accept` header admits `text/event-stream`. */
