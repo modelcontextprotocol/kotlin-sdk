@@ -304,6 +304,18 @@ In Ktor, register `mcpServerCard("/mcp/server-card", card)` alongside your `/mcp
 catalog entry at the public HTTPS card URL, and keep the card's identity and remote settings consistent
 with the live server. Both routes serve public metadata; never include credentials.
 
+On the client, `ServerCardClient().use { ... }` uses your platform's installed Ktor engine. Call
+`fetchServerCard("https://example.com/mcp/server-card")` for a known card, or `fetchAiCatalog("example.com")`
+and pass the returned catalog to `discoverServerCards`. Each matching entry returns either a
+discovered card or its own error. Pass a cached ETag back on a later fetch, and reuse the cached
+document if the result is `NotModified`.
+
+Cards are advisory: verify their claims against the live connection. Use `trustedExtensionsInfo`
+with the chosen remote and its URL after variable substitution. It only returns metadata for
+same-origin HTTPS cards fetched without redirects; inline cards and loopback HTTP are never trusted.
+When injecting a credential-free Ktor client, set `injectedClientDoesNotFollowRedirects` only if
+both that client and its engine refuse redirects. You remain responsible for closing the injected client.
+
 #### Prompts
 
 Prompts are user-controlled templates that clients discover via `prompts/list` and fetch with `prompts/get` when a user
