@@ -1,6 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
@@ -29,7 +29,7 @@ internal interface FeatureListener {
  */
 internal class FeatureRegistry<T : Feature>(private val featureType: String) {
 
-    private val logger = KotlinLogging.logger(name = "FeatureRegistry[$featureType]")
+    private val logger = mcpLogger(name = "FeatureRegistry[$featureType]")
 
     /**
      * Atomic variable used to maintain a thread-safe registry of features.

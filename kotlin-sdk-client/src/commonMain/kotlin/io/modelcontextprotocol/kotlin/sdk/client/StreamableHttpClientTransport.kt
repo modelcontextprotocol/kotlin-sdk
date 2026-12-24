@@ -1,7 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.ClientSSESession
 import io.ktor.client.plugins.sse.SSEClientException
@@ -25,6 +24,7 @@ import io.ktor.utils.io.charsets.TooLongLineException
 import io.ktor.utils.io.readUTF8Line
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
@@ -149,7 +149,7 @@ public class StreamableHttpClientTransport(
         requestBuilder = requestBuilder,
     )
 
-    override val logger: KLogger = KotlinLogging.logger {}
+    override val logger: KLogger = mcpLogger {}
 
     /** Session identifier assigned by the server after initialization, or `null` before connection. */
     public var sessionId: String? = null

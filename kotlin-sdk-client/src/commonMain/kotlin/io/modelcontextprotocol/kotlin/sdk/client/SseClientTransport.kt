@@ -1,7 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.ClientSSESession
 import io.ktor.client.plugins.sse.sseSession
@@ -17,6 +16,7 @@ import io.ktor.http.hostWithPortIfSpecified
 import io.ktor.http.isSuccess
 import io.ktor.http.parseUrl
 import io.ktor.http.protocolWithAuthority
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
@@ -56,7 +56,7 @@ public class SseClientTransport(
     private val requestBuilder: HttpRequestBuilder.() -> Unit = {},
 ) : AbstractClientTransport() {
 
-    override val logger: KLogger = KotlinLogging.logger {}
+    override val logger: KLogger = mcpLogger {}
 
     private val endpoint = CompletableDeferred<String>()
 

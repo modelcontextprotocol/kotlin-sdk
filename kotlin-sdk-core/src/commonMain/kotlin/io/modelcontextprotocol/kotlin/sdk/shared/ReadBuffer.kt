@@ -1,6 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import kotlinx.io.Buffer
@@ -24,7 +24,7 @@ public class ReadBuffer internal constructor(private val maxFrameSize: Int) {
         private const val LOG_LINE_PREFIX_LENGTH: Int = 160
     }
 
-    private val logger = KotlinLogging.logger { }
+    private val logger = mcpLogger {}
 
     private val buffer: Buffer = Buffer()
 

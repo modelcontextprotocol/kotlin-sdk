@@ -1,8 +1,8 @@
 package io.modelcontextprotocol.kotlin.sdk.server.utils
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 
-private val logger = KotlinLogging.logger("ToolNameValidation")
+private val logger = mcpLogger("ToolNameValidation")
 
 private const val MAX_TOOL_NAME_LENGTH = 128
 

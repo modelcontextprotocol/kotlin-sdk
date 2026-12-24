@@ -1,9 +1,9 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.encodeURLPathPart
 import io.ktor.util.sha256
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.server.utils.warnIfInvalidToolName
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
@@ -84,7 +84,7 @@ import kotlin.io.encoding.Base64
 import kotlin.jvm.JvmOverloads
 import kotlin.time.ExperimentalTime
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 private const val SKILL_MD = "SKILL.md"
 private const val SKILL_MD_MIME_TYPE = "text/markdown"

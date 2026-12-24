@@ -1,12 +1,12 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpHeaders
 import io.ktor.server.websocket.WebSocketServerSession
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.MCP_SUBPROTOCOL
 import io.modelcontextprotocol.kotlin.sdk.shared.WebSocketMcpTransport
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 /**
  * Server-side implementation of the MCP (Model Context Protocol) transport over WebSocket.

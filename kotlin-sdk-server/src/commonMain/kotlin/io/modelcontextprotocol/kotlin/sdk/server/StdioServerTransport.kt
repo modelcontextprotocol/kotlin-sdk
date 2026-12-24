@@ -1,7 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.internal.IODispatcher
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.ReadBuffer
 import io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException
@@ -123,7 +123,7 @@ public class StdioServerTransport private constructor(
         ioDispatcher = IODispatcher.limitedParallelism(2),
     )
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = mcpLogger {}
     private val readBuffer = ReadBuffer()
     private val readChannel = Channel<ByteArray>(Channel.BUFFERED)
     private val writeChannel = Channel<JSONRPCMessage>(Channel.BUFFERED)

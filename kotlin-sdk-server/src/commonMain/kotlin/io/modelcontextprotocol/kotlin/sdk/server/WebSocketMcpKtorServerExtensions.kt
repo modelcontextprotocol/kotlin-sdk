@@ -1,6 +1,5 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.routing.Route
@@ -11,12 +10,13 @@ import io.ktor.server.websocket.webSocket
 import io.ktor.utils.io.CancellationException
 import io.ktor.utils.io.KtorDsl
 import io.modelcontextprotocol.kotlin.sdk.LIB_VERSION
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.IMPLEMENTATION_NAME
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.awaitCancellation
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 // Ktor's default maxFrameSize does not limit inbound messages at all.
 private const val DEFAULT_MAX_FRAME_SIZE: Long = 16L * 1024 * 1024

@@ -1,7 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.utils
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.decodeURLPart
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceTemplate
 import kotlinx.collections.immutable.toImmutableMap
 import kotlin.jvm.JvmOverloads
@@ -88,7 +88,7 @@ public class PathSegmentTemplateMatcher @JvmOverloads constructor(
         }
 
         @JvmStatic
-        private val logger = KotlinLogging.logger {}
+        private val logger = mcpLogger {}
     }
 
     private val templateParts: List<String>

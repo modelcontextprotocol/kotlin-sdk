@@ -1,7 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
@@ -38,7 +38,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.missingIn
 import kotlinx.serialization.json.encodeToJsonElement
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 /**
  * Represents a connection interface between a server and a client, enabling

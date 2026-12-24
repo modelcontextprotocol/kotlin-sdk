@@ -1,15 +1,15 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.application.pluginOrNull
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.util.AttributeKey
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 private val McpContentNegotiationInstalled = AttributeKey<Unit>("McpContentNegotiationInstalled")
 

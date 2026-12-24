@@ -1,13 +1,13 @@
 package io.modelcontextprotocol.kotlin.sdk.client
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.modelcontextprotocol.kotlin.sdk.LIB_VERSION
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.IMPLEMENTATION_NAME
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 /**
  * Returns a new WebSocket transport for the Model Context Protocol using the provided HttpClient.

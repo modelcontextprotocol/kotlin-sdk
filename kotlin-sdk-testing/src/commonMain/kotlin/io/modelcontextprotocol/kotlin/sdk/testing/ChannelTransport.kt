@@ -1,8 +1,8 @@
 package io.modelcontextprotocol.kotlin.sdk.testing
 
 import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
@@ -38,7 +38,7 @@ public class ChannelTransport(
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AbstractClientTransport() {
 
-    override val logger: KLogger = KotlinLogging.logger {}
+    override val logger: KLogger = mcpLogger {}
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 

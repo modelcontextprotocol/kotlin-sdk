@@ -1,6 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.types.Notification
 import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
@@ -59,7 +59,7 @@ private class EndEvent(override val timestamp: Long) : NotificationEvent(timesta
 private class SessionNotificationJob {
     private val job: Job
     private val resourceSubscriptions = atomic(persistentMapOf<FeatureKey, Long>())
-    private val logger = KotlinLogging.logger {}
+    private val logger = mcpLogger {}
 
     /**
      * Constructor for the SessionNotificationJob, responsible for processing notification events
@@ -222,7 +222,7 @@ internal class FeatureNotificationService(
     /** Notification jobs associated with sessions. */
     private val sessionNotificationJobs = atomic(persistentMapOf<ServerSessionKey, SessionNotificationJob>())
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = mcpLogger {}
 
     private fun featureListener(notificationProvider: (FeatureKey) -> ServerNotification): FeatureListener =
         object : FeatureListener {

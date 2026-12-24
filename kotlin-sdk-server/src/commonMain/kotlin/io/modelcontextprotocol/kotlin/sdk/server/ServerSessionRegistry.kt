@@ -1,6 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.persistentMapOf
@@ -12,7 +12,7 @@ internal typealias ServerSessionKey = String
  */
 internal class ServerSessionRegistry {
 
-    private val logger = KotlinLogging.logger {}
+    private val logger = mcpLogger {}
 
     /**
      * Atomic variable used to maintain a thread-safe registry of sessions.

@@ -67,7 +67,7 @@ Application (tools, prompts, resources)
 - **DSL builders**: prefer DSL builder style (lambda blocks) over direct constructors
 - **Multi-dollar interpolation**: use `$$"""..."""` for strings containing literal `$` (e.g., JSON with `$ref`, `$defs`)
 - **`McpJson` has `explicitNulls = false`**: null properties must be absent from JSON, not `"field": null`
-- **Logging**: use `io.github.oshai.kotlinlogging.KotlinLogging`
+- **Logging**: create loggers in SDK modules with `mcpLogger {}` (`io.modelcontextprotocol.kotlin.sdk.internal`), not `KotlinLogging.logger {}` directly: it keeps kotlin-logging's startup message off stdout, which a stdio server reserves for MCP messages
 - **Structured concurrency**: every coroutine must have a bounded scope and lifetime; always re-throw `CancellationException`; never hold `Mutex` across suspension points
 
 ## Testing

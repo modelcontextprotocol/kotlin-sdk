@@ -1,6 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.internal.mcpLogger
 import io.modelcontextprotocol.kotlin.sdk.shared.Transport
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger = mcpLogger {}
 
 /** How long a stateful Streamable HTTP session may stay idle before [mcpStreamableHttp] closes it. */
 internal val DEFAULT_SESSION_IDLE_TIMEOUT: Duration = 30.minutes
