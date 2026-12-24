@@ -5,6 +5,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
@@ -98,7 +99,7 @@ class TtlCacheTest {
     }
 
     @Test
-    fun `put evicts expired entries`() {
+    fun `expired entries are not returned`() {
         val timeSource = TestTimeSource()
         val cache = TtlCache<String, String>(ttl = 10.minutes, timeSource = timeSource)
 
@@ -106,13 +107,42 @@ class TtlCacheTest {
         cache.put("b", "2")
         timeSource += 11.minutes
 
-        // Both entries are expired but still in memory.
-        // A new put triggers eviction of expired entries.
+        assertNull(cache.get("a"))
+        assertNull(cache.get("b"))
+    }
+
+    @Test
+    fun `evicts the least-recently-used entry beyond maxSize`() {
+        val cache = TtlCache<String, String>(ttl = 10.minutes, maxSize = 2)
+
+        cache.put("a", "1")
+        cache.put("b", "2")
         cache.put("c", "3")
 
         assertNull(cache.get("a"))
+        assertEquals("2", cache.get("b"))
+        assertEquals("3", cache.get("c"))
+    }
+
+    @Test
+    fun `a read refreshes recency so a later insert evicts a colder entry`() {
+        val cache = TtlCache<String, String>(ttl = 10.minutes, maxSize = 2)
+
+        cache.put("a", "1")
+        cache.put("b", "2")
+        cache.get("a")
+        cache.put("c", "3")
+
+        assertEquals("1", cache.get("a"))
         assertNull(cache.get("b"))
         assertEquals("3", cache.get("c"))
+    }
+
+    @Test
+    fun `maxSize must be positive`() {
+        assertFailsWith<IllegalArgumentException> {
+            TtlCache<String, String>(ttl = 10.minutes, maxSize = 0)
+        }
     }
 
     @Test

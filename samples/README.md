@@ -33,9 +33,9 @@ A minimal Streamable HTTP server with optional Bearer token authentication. Demo
 
 ### Kotlinlang MCP Server
 
-A Streamable HTTP server that exposes the official Kotlin documentation (kotlinlang.org) to LLM
-clients — full-text search via Algolia and page retrieval in markdown. Demonstrates wrapping a real
-external API in an MCP server with in-memory caching.
+A stateless Streamable HTTP server that exposes the official Kotlin documentation (kotlinlang.org)
+to LLM clients — full-text search via Algolia and page retrieval in markdown. Demonstrates wrapping
+a real external API in an MCP server with in-memory caching.
 [Read more →](./kotlinlang-mcp-server)
 
 ### Kotlin MCP Server

@@ -20,6 +20,15 @@ import java.io.Closeable
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
+private const val MAX_LOGGED_ARG_LENGTH = 200
+
+/** Keeps a client-supplied argument from forging log entries. */
+private fun sanitizeForLog(value: String): String = buildString {
+    for (char in value.take(MAX_LOGGED_ARG_LENGTH)) {
+        append(if (char.isISOControl()) ' ' else char)
+    }
+}
+
 internal class KotlinlangServer(config: ServerConfig) : Closeable {
 
     private val logger = LoggerFactory.getLogger(KotlinlangServer::class.java)
@@ -30,15 +39,16 @@ internal class KotlinlangServer(config: ServerConfig) : Closeable {
         expectSuccess = true
     }
 
-    private val searchCache = TtlCache<String, String>(10.minutes)
-    private val pageCache = TtlCache<String, String>(1.hours)
+    private val searchCache = TtlCache<String, String>(ttl = 10.minutes, maxSize = 1_000)
+    private val pageCache = TtlCache<String, String>(ttl = 1.hours, maxSize = 1_000)
 
     private val algoliaClient = AlgoliaClient(config, httpClient)
     private val pageFetcher = PageFetcher(httpClient)
     private val searchTool = SearchKotlinlang(algoliaClient, searchCache)
     private val pageTool = GetKotlinlangPage(pageFetcher, pageCache)
 
-    val server: Server = Server(
+    /** The stateless transport calls this for every request; the HTTP client and caches are shared. */
+    fun newServer(): Server = Server(
         serverInfo = Implementation(name = "kotlinlang-mcp-server", version = "1.0.0"),
         options = ServerOptions(
             capabilities = ServerCapabilities(
@@ -74,7 +84,7 @@ internal class KotlinlangServer(config: ServerConfig) : Closeable {
                     content = listOf(TextContent(text = "Missing required argument: query")),
                     isError = true,
                 )
-            logger.info("search_kotlinlang query=\"{}\"", query)
+            logger.info("search_kotlinlang query=\"{}\"", sanitizeForLog(query))
             searchTool.handle(query)
         }
 
@@ -107,7 +117,7 @@ internal class KotlinlangServer(config: ServerConfig) : Closeable {
                     content = listOf(TextContent(text = "Missing required argument: path")),
                     isError = true,
                 )
-            logger.info("get_kotlinlang_page path=\"{}\"", path)
+            logger.info("get_kotlinlang_page path=\"{}\"", sanitizeForLog(path))
             pageTool.handle(path)
         }
     }

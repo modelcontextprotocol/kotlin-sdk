@@ -31,7 +31,7 @@ class KotlinlangServerTest {
                 options = ClientOptions(),
             )
 
-            kotlinlangServer.server.createSession(serverTransport)
+            kotlinlangServer.newServer().createSession(serverTransport)
             client.connect(clientTransport)
 
             val tools = client.listTools().tools

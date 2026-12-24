@@ -11,29 +11,34 @@ import kotlin.time.TimeSource
 
 internal class TtlCache<K : Any, V : Any>(
     private val ttl: Duration,
+    private val maxSize: Int = DEFAULT_MAX_SIZE,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
+    init {
+        require(maxSize > 0) { "maxSize must be greater than 0, was $maxSize" }
+    }
+
     private class Entry<V>(val value: V, val createdAt: TimeMark)
 
-    private val map = ConcurrentHashMap<K, Entry<V>>()
+    // Access order turns the map into an LRU; even a read reorders it, so get() locks too.
+    private val map = object : LinkedHashMap<K, Entry<V>>(INITIAL_CAPACITY, LOAD_FACTOR, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Entry<V>>?): Boolean = size > maxSize
+    }
     private val inFlight = ConcurrentHashMap<K, CompletableDeferred<V>>()
 
-    fun get(key: K): V? {
+    fun get(key: K): V? = synchronized(map) {
         val entry = map[key] ?: return null
         if (entry.createdAt.elapsedNow() >= ttl) {
-            map.remove(key, entry)
+            map.remove(key)
             return null
         }
-        return entry.value
+        entry.value
     }
 
     fun put(key: K, value: V) {
-        map[key] = Entry(value, timeSource.markNow())
-        evictExpired()
-    }
-
-    private fun evictExpired() {
-        map.entries.removeIf { it.value.createdAt.elapsedNow() >= ttl }
+        synchronized(map) {
+            map[key] = Entry(value, timeSource.markNow())
+        }
     }
 
     suspend fun getOrPut(key: K, loader: suspend () -> V): V {
@@ -67,5 +72,11 @@ internal class TtlCache<K : Any, V : Any>(
                 inFlight.remove(key, deferred)
             }
         }
+    }
+
+    companion object {
+        private const val DEFAULT_MAX_SIZE = 1_000
+        private const val INITIAL_CAPACITY = 16
+        private const val LOAD_FACTOR = 0.75f
     }
 }
