@@ -181,6 +181,9 @@ fun main(args: Array<String>) = runBlocking {
 
 <!--- KNIT example-quickstart-client-01.kt -->
 
+> [!TIP]
+> To smoke-test `StreamableHttpClientTransport` against a public zero-auth endpoint without starting a local server, you can point `url` to `https://healthvietnam.com/mcp` ([Health Vietnam MCP](https://github.com/healthvietnam/healthvietnam.com), 12 read-only medical guide, directory, and clinical calculator tools; metadata at `https://healthvietnam.com/.well-known/mcp.json`) and install Ktor's `DefaultRequest` plugin to send a descriptive `User-Agent` header (`header(HttpHeaders.UserAgent, "mcp-kotlin-client/1.0")`).
+
 ### Creating a Server
 
 Create an MCP server that exposes a simple tool and runs on an embedded Ktor server with Streamable HTTP transport.
