@@ -29,9 +29,12 @@ class StdioServerStdoutTest {
     fun `stdout of a stdio server carries only MCP messages`() {
         val java = File(System.getProperty("java.home"), "bin/java").path
         val classpath = System.getProperty("java.class.path")
-        val process = ProcessBuilder(java, "-cp", classpath, StdioServerMain::class.java.name)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
+        val stderr = File.createTempFile("stdio-server", ".log")
+        val builder = ProcessBuilder(java, "-cp", classpath, StdioServerMain::class.java.name)
+            .redirectError(stderr)
+        // kotlin-logging's own default: print the startup message
+        builder.environment().remove("KOTLIN_LOGGING_STARTUP_MESSAGE")
+        val process = builder.start()
         try {
             process.outputStream.bufferedWriter().run {
                 write(INITIALIZE_REQUEST)
@@ -41,13 +44,14 @@ class StdioServerStdoutTest {
             val stdout = process.inputStream.bufferedReader()
             val firstLine = CompletableFuture.supplyAsync { stdout.readLine() }.get(30, TimeUnit.SECONDS)
 
-            withClue("first stdout line: $firstLine") {
+            withClue("first stdout line: $firstLine; stderr: ${stderr.readText().takeLast(2000)}") {
                 firstLine.shouldNotBeNull()
                 McpJson.parseToJsonElement(firstLine).jsonObject["id"]?.jsonPrimitive?.int shouldBe 1
             }
         } finally {
             process.destroy()
-            process.waitFor(10, TimeUnit.SECONDS)
+            if (!process.waitFor(10, TimeUnit.SECONDS)) process.destroyForcibly()
+            stderr.delete()
         }
     }
 

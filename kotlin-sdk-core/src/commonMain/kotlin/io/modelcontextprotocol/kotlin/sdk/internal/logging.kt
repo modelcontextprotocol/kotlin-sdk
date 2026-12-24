@@ -9,9 +9,11 @@ import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
  *
  * kotlin-logging prints `kotlin-logging: initializing... active logger factory: ...` to stdout when the first logger
  * of the process is created. A stdio server's stdout must carry nothing but MCP messages, and the first logger
- * there is usually one of the SDK's, so the message is switched off before the SDK creates its loggers. The switch
- * has no effect once kotlin-logging is initialized: an application that creates a logger of its own first keeps
- * its own setting.
+ * there is usually one of the SDK's, so [KotlinLoggingConfiguration.logStartupMessage] is set to `false` before
+ * the SDK creates a logger. This takes precedence over `-Dkotlin-logging.logStartupMessage` and
+ * `KOTLIN_LOGGING_STARTUP_MESSAGE` when an SDK logger is the first one. Once kotlin-logging is initialized the
+ * setting no longer matters: an application that creates a logger of its own before the SDK gets the message as it
+ * did before.
  */
 public fun mcpLogger(func: () -> Unit): KLogger {
     KotlinLoggingConfiguration.logStartupMessage = false
