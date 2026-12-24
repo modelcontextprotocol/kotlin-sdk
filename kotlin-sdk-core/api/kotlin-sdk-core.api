@@ -8,6 +8,11 @@ public final class io/modelcontextprotocol/kotlin/sdk/LibVersionKt {
 	public static final field LIB_VERSION Ljava/lang/String;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/internal/LoggingKt {
+	public static final fun mcpLogger (Ljava/lang/String;)Lio/github/oshai/kotlinlogging/KLogger;
+	public static final fun mcpLogger (Lkotlin/jvm/functions/Function0;)Lio/github/oshai/kotlinlogging/KLogger;
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/internal/Utils_jvmKt {
 	public static final fun getIODispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 }
