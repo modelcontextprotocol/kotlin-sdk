@@ -839,6 +839,8 @@ final class io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra : kotl
         final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.meta.<get-meta>|<get-meta>(){}[0]
     final val method // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.method|{}method[0]
         final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.method.<get-method>|<get-method>(){}[0]
+    final val principal // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.principal|{}principal[0]
+        final fun <get-principal>(): kotlin/Any? // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.principal.<get-principal>|<get-principal>(){}[0]
     final val protocolVersion // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.protocolVersion|{}protocolVersion[0]
         final fun <get-protocolVersion>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.protocolVersion.<get-protocolVersion>|<get-protocolVersion>(){}[0]
     final val requestId // io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra.requestId|{}requestId[0]
@@ -864,6 +866,17 @@ final class io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions : io.modelc
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions.toString|toString(){}[0]
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal : kotlin.coroutines/AbstractCoroutineContextElement { // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage, kotlin/Any?) // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage;kotlin.Any?){}[0]
+
+    final val message // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.message|{}message[0]
+        final fun <get-message>(): io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.message.<get-message>|<get-message>(){}[0]
+    final val principal // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.principal|{}principal[0]
+        final fun <get-principal>(): kotlin/Any? // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.principal.<get-principal>|<get-principal>(){}[0]
+
+    final object Key : kotlin.coroutines/CoroutineContext.Key<io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal> // io.modelcontextprotocol.kotlin.sdk.shared/RequestPrincipal.Key|null[0]
 }
 
 final class io.modelcontextprotocol.kotlin.sdk.shared/TooLongFrameException : kotlinx.io/IOException { // io.modelcontextprotocol.kotlin.sdk.shared/TooLongFrameException|null[0]

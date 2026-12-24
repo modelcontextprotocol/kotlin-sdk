@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -89,6 +91,28 @@ class ProtocolConcurrencyTest {
         runCurrent()
         delivery.isCompleted shouldBe true
         responsesOn(transport).map { it.id } shouldBe listOf(RequestId(1L), RequestId(2L))
+    }
+
+    @OptIn(InternalMcpApi::class)
+    @Test
+    fun `each handler sees the principal its own request was delivered under`() = runTest {
+        val (protocol, transport) = connected(concurrent = false)
+        val seen = mutableMapOf<RequestId, Any?>()
+        protocol.fallbackRequestHandler = { request, extra ->
+            seen[request.id] = extra.principal
+            EmptyResult()
+        }
+        val (serial, concurrent, unbound) = (1L..3L).map { JSONRPCRequest(id = RequestId(it), method = "test/whoami") }
+        suspend fun deliver(request: JSONRPCRequest, principal: String, authenticated: JSONRPCRequest = request) =
+            withContext(RequestPrincipal(authenticated, principal)) { transport.deliver(request) }
+
+        deliver(serial, "alice")
+        protocol.enableConcurrency()
+        deliver(concurrent, "bob")
+        deliver(unbound, "bob", authenticated = concurrent) // a context inherited from another delivery
+        advanceUntilIdle()
+
+        seen shouldBe mapOf(serial.id to "alice", concurrent.id to "bob", unbound.id to null)
     }
 
     // the hook fires before handler lookup and cannot be disabled by a user handler

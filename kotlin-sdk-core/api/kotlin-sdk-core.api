@@ -122,12 +122,13 @@ public final class io/modelcontextprotocol/kotlin/sdk/shared/ReadBufferKt {
 
 public final class io/modelcontextprotocol/kotlin/sdk/shared/RequestHandlerExtra : kotlin/coroutines/AbstractCoroutineContextElement {
 	public static final field Key Lio/modelcontextprotocol/kotlin/sdk/shared/RequestHandlerExtra$Key;
-	public synthetic fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lio/modelcontextprotocol/kotlin/sdk/shared/Protocol;Lio/modelcontextprotocol/kotlin/sdk/shared/Transport;Lio/modelcontextprotocol/kotlin/sdk/types/ProtocolEra;Lkotlinx/serialization/json/JsonObject;Lio/modelcontextprotocol/kotlin/sdk/types/RequestEnvelope;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ClientCapabilities;Lio/modelcontextprotocol/kotlin/sdk/types/Implementation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lio/modelcontextprotocol/kotlin/sdk/shared/Protocol;Lio/modelcontextprotocol/kotlin/sdk/shared/Transport;Lio/modelcontextprotocol/kotlin/sdk/types/ProtocolEra;Lkotlinx/serialization/json/JsonObject;Ljava/lang/Object;Lio/modelcontextprotocol/kotlin/sdk/types/RequestEnvelope;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ClientCapabilities;Lio/modelcontextprotocol/kotlin/sdk/types/Implementation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getClientCapabilities ()Lio/modelcontextprotocol/kotlin/sdk/types/ClientCapabilities;
 	public final fun getClientInfo ()Lio/modelcontextprotocol/kotlin/sdk/types/Implementation;
 	public final fun getEnvelope ()Lio/modelcontextprotocol/kotlin/sdk/types/RequestEnvelope;
 	public final fun getMeta-VI-3G7E ()Lkotlinx/serialization/json/JsonObject;
 	public final fun getMethod ()Lio/modelcontextprotocol/kotlin/sdk/types/Method;
+	public final fun getPrincipal ()Ljava/lang/Object;
 	public final fun getProtocolVersion ()Ljava/lang/String;
 	public final fun getRequestId ()Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;
 	public final fun sendNotification (Lio/modelcontextprotocol/kotlin/sdk/types/Notification;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -151,6 +152,16 @@ public final class io/modelcontextprotocol/kotlin/sdk/shared/RequestOptions : io
 	public final fun getTimeout-UwyO8pc ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/shared/RequestPrincipal : kotlin/coroutines/AbstractCoroutineContextElement {
+	public static final field Key Lio/modelcontextprotocol/kotlin/sdk/shared/RequestPrincipal$Key;
+	public fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCMessage;Ljava/lang/Object;)V
+	public final fun getMessage ()Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCMessage;
+	public final fun getPrincipal ()Ljava/lang/Object;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/shared/RequestPrincipal$Key : kotlin/coroutines/CoroutineContext$Key {
 }
 
 public final class io/modelcontextprotocol/kotlin/sdk/shared/TooLongFrameException : java/io/IOException {

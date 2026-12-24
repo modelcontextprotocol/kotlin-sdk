@@ -205,6 +205,7 @@ public class RequestOptions(
  * @property requestId the JSON-RPC id of the request being handled
  * @property method the request's method
  * @property meta the `_meta` of the request being handled, exactly as received
+ * @property principal the caller the transport authenticated for this request, or `null` if none
  */
 public class RequestHandlerExtra internal constructor(
     public val requestId: RequestId,
@@ -213,6 +214,7 @@ public class RequestHandlerExtra internal constructor(
     internal val capturedTransport: Transport,
     internal val era: ProtocolEra = ProtocolEra.Legacy,
     public val meta: RequestMeta? = null,
+    public val principal: Any? = null,
     envelope: RequestEnvelope? = null,
     handshakeProtocolVersion: String? = null,
     handshakeClientCapabilities: ClientCapabilities? = null,
@@ -554,11 +556,14 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
     }
 
+    @OptIn(InternalMcpApi::class)
     private suspend fun dispatchRequest(connection: Connection, request: JSONRPCRequest) {
+        // Read here: the handler coroutine launched below does not inherit this context.
+        val principal = currentCoroutineContext()[RequestPrincipal]?.takeIf { it.message === request }?.principal
         if (isInHandshakeSerialPhase(connection, request)) {
             // Serial phase (before the peer completes MCP initialization): inline, in arrival
             // order — the delivering coroutine awaits the handler.
-            onRequest(request, connection, trackCancellation = false)
+            onRequest(request, connection, principal, trackCancellation = false)
             return
         }
         val bypass = request.method in CONTROL_METHODS
@@ -574,10 +579,10 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             registerInFlight(connection, request.id, coroutineContext.job)
             try {
                 if (bypass) {
-                    onRequest(request, connection, trackCancellation = true)
+                    onRequest(request, connection, principal, trackCancellation = true)
                 } else {
                     connection.executionSemaphore.withPermit {
-                        onRequest(request, connection, trackCancellation = true)
+                        onRequest(request, connection, principal, trackCancellation = true)
                     }
                 }
             } finally {
@@ -681,7 +686,12 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
     }
 
-    private suspend fun onRequest(request: JSONRPCRequest, connection: Connection, trackCancellation: Boolean) {
+    private suspend fun onRequest(
+        request: JSONRPCRequest,
+        connection: Connection,
+        principal: Any?,
+        trackCancellation: Boolean,
+    ) {
         logger.trace { "Received request: ${request.method} (id: ${request.id})" }
 
         val capturedTransport = connection.transport
@@ -715,6 +725,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             capturedTransport = capturedTransport,
             era = era,
             meta = meta,
+            principal = principal,
             envelope = if (era == ProtocolEra.Modern) meta?.toEnvelopeLenient() else null,
             handshakeProtocolVersion = negotiatedProtocolVersion,
             handshakeClientCapabilities = declaredClientCapabilities,
