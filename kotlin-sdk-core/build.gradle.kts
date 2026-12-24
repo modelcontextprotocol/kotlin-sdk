@@ -44,8 +44,9 @@ kotlin {
     android {
         namespace = "io.modelcontextprotocol.kotlin.sdk.core"
         compileSdk = 35
-        minSdk = 28
+        minSdk = 26
         compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
+        withHostTest {}
     }
 
     iosArm64()

@@ -82,9 +82,15 @@ See [How to Write a Git Commit Message](https://chris.beams.io/posts/git-commit/
 * Run `./gradlew test` to test the module and speed up development.
 * Run `./gradlew build` to build the project, which also runs all the tests.
 
-### Android client device test
+### Android tests
 
-With an API 28 or newer device or emulator connected through ADB, run the Streamable HTTP device test explicitly.
+Run the Core and Client Android host tests on the JVM without a device or emulator.
+
+```shell
+./gradlew :kotlin-sdk-core:testAndroidHostTest :kotlin-sdk-client:testAndroidHostTest
+```
+
+With an API 26 or newer device or emulator connected through ADB, run the Streamable HTTP device test explicitly.
 
 ```shell
 ./gradlew :kotlin-sdk-client:connectedAndroidDeviceTest -PandroidDeviceTests=true
