@@ -6,13 +6,11 @@ import io.kotest.matchers.shouldBe
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.request.basicAuth
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.UserIdPrincipal
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.basic
-import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
 import io.modelcontextprotocol.kotlin.sdk.client.Client
@@ -20,6 +18,7 @@ import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.mcp
+import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
@@ -57,7 +56,7 @@ class SseAuthenticationTest {
             }
             routing {
                 authenticate(AUTH_REALM) {
-                    mcp { whoAmIServer(call) }
+                    mcp { whoAmIServer() }
                 }
             }
         }.startSuspend(wait = false)
@@ -84,7 +83,7 @@ class SseAuthenticationTest {
         }
     }
 
-    private fun whoAmIServer(call: ApplicationCall): Server = Server(
+    private fun whoAmIServer(): Server = Server(
         serverInfo = Implementation("test-server", "1.0.0"),
         options = ServerOptions(ServerCapabilities(resources = ServerCapabilities.Resources())),
     ) {
@@ -94,7 +93,7 @@ class SseAuthenticationTest {
             description = "Authenticated user",
             mimeType = "text/plain",
         ) {
-            val user = call.principal<UserIdPrincipal>()?.name ?: "anonymous"
+            val user = (currentRequestHandlerExtra()?.principal as? UserIdPrincipal)?.name ?: "anonymous"
             ReadResourceResult(listOf(TextResourceContents(text = user, uri = WHOAMI_URI, mimeType = "text/plain")))
         }
     }

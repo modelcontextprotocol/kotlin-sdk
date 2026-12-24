@@ -11,6 +11,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.application.isHandled
 import io.ktor.server.application.pluginOrNull
+import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.request.ApplicationRequest
 import io.ktor.server.request.header
@@ -639,17 +640,18 @@ private fun Route.installCancelCallOnClose() {
  */
 private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<StreamableHttpServerTransport>) {
     val guard = createRouteScopedPlugin("MCP-StreamableHttpGetSessionGuard") {
-        onCall { call ->
-            if (call.request.httpMethod != HttpMethod.Get || call.isHandled) return@onCall
-            if (!call.validateAcceptsEventStream()) return@onCall
-            val sessionId = call.sessionIdOrReject() ?: return@onCall
+        // After authentication: the session check compares the caller's principal.
+        on(AuthenticationChecked) { call ->
+            if (call.request.httpMethod != HttpMethod.Get || call.isHandled) return@on
+            if (!call.validateAcceptsEventStream()) return@on
+            val sessionId = call.sessionIdOrReject() ?: return@on
             // Touched so that the session cannot expire before sse {} runs.
             val transport = sessions.touch(sessionId)
             if (transport == null) {
                 call.rejectSessionNotFound()
-                return@onCall
+                return@on
             }
-            if (!transport.validateProtocolVersion(call)) return@onCall
+            if (!transport.validateSession(call) || !transport.validateProtocolVersion(call)) return@on
             call.response.header(MCP_SESSION_ID_HEADER, sessionId)
         }
     }
