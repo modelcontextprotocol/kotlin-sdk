@@ -22,7 +22,6 @@ class MethodEraTest {
             Method.Defined.LoggingSetLevel,
             Method.Defined.ResourcesSubscribe,
             Method.Defined.ResourcesUnsubscribe,
-            Method.Defined.NotificationsResourcesUpdated,
             Method.Defined.NotificationsRootsListChanged,
             Method.Defined.NotificationsElicitationComplete,
             Method.Defined.SamplingCreateMessage,
@@ -42,9 +41,17 @@ class MethodEraTest {
     }
 
     @Test
-    fun `discovery should exist only in the request-scoped lifecycle`() {
-        Method.Defined.ServerDiscover.isAvailableIn(ProtocolEra.Modern) shouldBe true
-        Method.Defined.ServerDiscover.isAvailableIn(ProtocolEra.Legacy) shouldBe false
+    fun `discovery and subscriptions should exist only in the request-scoped lifecycle`() {
+        val modernOnly = setOf(
+            Method.Defined.ServerDiscover,
+            Method.Defined.SubscriptionsListen,
+            Method.Defined.NotificationsSubscriptionsAcknowledged,
+        )
+
+        modernOnly.forEach { method ->
+            method.isAvailableIn(ProtocolEra.Modern) shouldBe true
+            method.isAvailableIn(ProtocolEra.Legacy) shouldBe false
+        }
     }
 
     @Test
@@ -64,6 +71,7 @@ class MethodEraTest {
             Method.Defined.NotificationsToolsListChanged,
             Method.Defined.NotificationsPromptsListChanged,
             Method.Defined.NotificationsResourcesListChanged,
+            Method.Defined.NotificationsResourcesUpdated,
         )
 
         both.forEach { method ->

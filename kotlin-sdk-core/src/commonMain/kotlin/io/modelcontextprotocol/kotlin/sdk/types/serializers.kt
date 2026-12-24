@@ -292,6 +292,7 @@ private val clientRequestDeserializers: Map<String, DeserializationStrategy<Clie
         Method.Defined.ResourcesSubscribe.value to SubscribeRequest.serializer(),
         Method.Defined.ResourcesUnsubscribe.value to UnsubscribeRequest.serializer(),
         Method.Defined.ResourcesTemplatesList.value to ListResourceTemplatesRequest.serializer(),
+        Method.Defined.SubscriptionsListen.value to SubscriptionsListenRequest.serializer(),
         Method.Defined.ToolsCall.value to CallToolRequest.serializer(),
         Method.Defined.ToolsList.value to ListToolsRequest.serializer(),
         Method.Defined.TasksGet.value to GetTaskRequest.serializer(),
@@ -380,6 +381,8 @@ private val serverNotificationDeserializers: Map<String, DeserializationStrategy
         Method.Defined.NotificationsPromptsListChanged.value to PromptListChangedNotification.serializer(),
         Method.Defined.NotificationsElicitationComplete.value to ElicitationCompleteNotification.serializer(),
         Method.Defined.NotificationsTasksStatus.value to TaskStatusNotification.serializer(),
+        Method.Defined.NotificationsSubscriptionsAcknowledged.value to
+            SubscriptionsAcknowledgedNotification.serializer(),
     )
 }
 

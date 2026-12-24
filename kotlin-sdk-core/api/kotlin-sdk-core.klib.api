@@ -346,6 +346,7 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/Method { // io.modelco
         enum entry NotificationsResourcesListChanged // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsResourcesListChanged|null[0]
         enum entry NotificationsResourcesUpdated // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsResourcesUpdated|null[0]
         enum entry NotificationsRootsListChanged // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsRootsListChanged|null[0]
+        enum entry NotificationsSubscriptionsAcknowledged // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsSubscriptionsAcknowledged|null[0]
         enum entry NotificationsTasksStatus // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsTasksStatus|null[0]
         enum entry NotificationsToolsListChanged // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.NotificationsToolsListChanged|null[0]
         enum entry Ping // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.Ping|null[0]
@@ -362,6 +363,7 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/Method { // io.modelco
         enum entry ServerDiscover // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.ServerDiscover|null[0]
         enum entry SkillsGet // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SkillsGet|null[0]
         enum entry SkillsList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SkillsList|null[0]
+        enum entry SubscriptionsListen // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.SubscriptionsListen|null[0]
         enum entry TasksCancel // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksCancel|null[0]
         enum entry TasksGet // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksGet|null[0]
         enum entry TasksList // io.modelcontextprotocol.kotlin.sdk.types/Method.Defined.TasksList|null[0]
@@ -762,6 +764,7 @@ abstract class io.modelcontextprotocol.kotlin.sdk.shared/Protocol { // io.modelc
     final fun removeRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.removeRequestHandler|removeRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     final inline fun <#A1: reified io.modelcontextprotocol.kotlin.sdk.types/Request> setRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method, noinline kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?>) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.setRequestHandler|setRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method;kotlin.coroutines.SuspendFunction2<0:0,io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra,io.modelcontextprotocol.kotlin.sdk.types.RequestResult?>){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>}[0]
     final suspend fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/RequestResult> request(io.modelcontextprotocol.kotlin.sdk.types/Request, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ...): #A1 // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.request|request(io.modelcontextprotocol.kotlin.sdk.types.Request;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?){0§<io.modelcontextprotocol.kotlin.sdk.types.RequestResult>}[0]
+    final suspend fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/RequestResult> request(io.modelcontextprotocol.kotlin.sdk.types/Request, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions?, kotlin/Function2<io.modelcontextprotocol.kotlin.sdk.types/RequestId, kotlinx.coroutines/Deferred<#A1>, kotlin/Unit>?): #A1 // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.request|request(io.modelcontextprotocol.kotlin.sdk.types.Request;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?;kotlin.Function2<io.modelcontextprotocol.kotlin.sdk.types.RequestId,kotlinx.coroutines.Deferred<0:0>,kotlin.Unit>?){0§<io.modelcontextprotocol.kotlin.sdk.types.RequestResult>}[0]
     final suspend fun close() // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.close|close(){}[0]
     final suspend fun notification(io.modelcontextprotocol.kotlin.sdk.types/Notification, io.modelcontextprotocol.kotlin.sdk.types/RequestId? = ...) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.notification|notification(io.modelcontextprotocol.kotlin.sdk.types.Notification;io.modelcontextprotocol.kotlin.sdk.types.RequestId?){}[0]
     open fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/Request> wrapRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method, kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?>): kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?> // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.wrapRequestHandler|wrapRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method;kotlin.coroutines.SuspendFunction2<0:0,io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra,io.modelcontextprotocol.kotlin.sdk.types.RequestResult?>){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>}[0]
@@ -5616,6 +5619,157 @@ final class io.modelcontextprotocol.kotlin.sdk.types/SubscribeRequestParams : io
     }
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter|null[0]
+    constructor <init>(kotlin/Boolean? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., kotlin.collections/List<kotlin/String>? = ...) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.<init>|<init>(kotlin.Boolean?;kotlin.Boolean?;kotlin.Boolean?;kotlin.collections.List<kotlin.String>?){}[0]
+
+    final val promptsListChanged // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.promptsListChanged|{}promptsListChanged[0]
+        final fun <get-promptsListChanged>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.promptsListChanged.<get-promptsListChanged>|<get-promptsListChanged>(){}[0]
+    final val resourceSubscriptions // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.resourceSubscriptions|{}resourceSubscriptions[0]
+        final fun <get-resourceSubscriptions>(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.resourceSubscriptions.<get-resourceSubscriptions>|<get-resourceSubscriptions>(){}[0]
+    final val resourcesListChanged // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.resourcesListChanged|{}resourcesListChanged[0]
+        final fun <get-resourcesListChanged>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.resourcesListChanged.<get-resourcesListChanged>|<get-resourcesListChanged>(){}[0]
+    final val toolsListChanged // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.toolsListChanged|{}toolsListChanged[0]
+        final fun <get-toolsListChanged>(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.toolsListChanged.<get-toolsListChanged>|<get-toolsListChanged>(){}[0]
+
+    final fun component1(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.component4|component4(){}[0]
+    final fun copy(kotlin/Boolean? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., kotlin.collections/List<kotlin/String>? = ...): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.copy|copy(kotlin.Boolean?;kotlin.Boolean?;kotlin.Boolean?;kotlin.collections.List<kotlin.String>?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter> { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification : io.modelcontextprotocol.kotlin.sdk.types/ServerNotification { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotificationParams){}[0]
+
+    final val method // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.method|{}method[0]
+        final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.method.<get-method>|<get-method>(){}[0]
+    final val params // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.params|{}params[0]
+        final fun <get-params>(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.component1|component1(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams = ...): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotificationParams){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification> { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotification){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotification.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams : io.modelcontextprotocol.kotlin.sdk.types/NotificationParams { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter, kotlinx.serialization.json/JsonObject? = ...) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter;kotlinx.serialization.json.JsonObject?){}[0]
+
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.meta|{}meta[0]
+        final fun <get-meta>(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.meta.<get-meta>|<get-meta>(){}[0]
+    final val notifications // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.notifications|{}notifications[0]
+        final fun <get-notifications>(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.notifications.<get-notifications>|<get-notifications>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.component1|component1(){}[0]
+    final fun component2(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.component2|component2(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter = ..., kotlinx.serialization.json/JsonObject? = ...): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter;kotlinx.serialization.json.JsonObject?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams> { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotificationParams){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsAcknowledgedNotificationParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest : io.modelcontextprotocol.kotlin.sdk.types/ClientRequest { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequestParams){}[0]
+
+    final val method // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.method|{}method[0]
+        final fun <get-method>(): io.modelcontextprotocol.kotlin.sdk.types/Method // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.method.<get-method>|<get-method>(){}[0]
+    final val params // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.params|{}params[0]
+        final fun <get-params>(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.params.<get-params>|<get-params>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.component1|component1(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams = ...): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequestParams){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest> { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequest){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequest.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams|null[0]
+    constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter, io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.meta.<get-meta>|<get-meta>(){}[0]
+    final val notifications // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.notifications|{}notifications[0]
+        final fun <get-notifications>(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.notifications.<get-notifications>|<get-notifications>(){}[0]
+
+    final fun component1(): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.component1|component1(){}[0]
+    final fun component2(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.component2|component2(){}[0]
+    final fun copy(io.modelcontextprotocol.kotlin.sdk.types/SubscriptionFilter = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.copy|copy(io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams> { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequestParams){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams> // io.modelcontextprotocol.kotlin.sdk.types/SubscriptionsListenRequestParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.types/Task : io.modelcontextprotocol.kotlin.sdk.types/TaskFields { // io.modelcontextprotocol.kotlin.sdk.types/Task|null[0]
     constructor <init>(kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/TaskStatus, kotlin/String? = ..., kotlin/String, kotlin/String, kotlin/Long?, kotlin/Long? = ...) // io.modelcontextprotocol.kotlin.sdk.types/Task.<init>|<init>(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.TaskStatus;kotlin.String?;kotlin.String;kotlin.String;kotlin.Long?;kotlin.Long?){}[0]
 
@@ -6832,6 +6986,8 @@ final const val io.modelcontextprotocol.kotlin.sdk.types/SERVER_INFO_META_KEY //
     final fun <get-SERVER_INFO_META_KEY>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SERVER_INFO_META_KEY.<get-SERVER_INFO_META_KEY>|<get-SERVER_INFO_META_KEY>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID // io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID|{}SKILLS_EXTENSION_ID[0]
     final fun <get-SKILLS_EXTENSION_ID>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SKILLS_EXTENSION_ID.<get-SKILLS_EXTENSION_ID>|<get-SKILLS_EXTENSION_ID>(){}[0]
+final const val io.modelcontextprotocol.kotlin.sdk.types/SUBSCRIPTION_ID_META_KEY // io.modelcontextprotocol.kotlin.sdk.types/SUBSCRIPTION_ID_META_KEY|{}SUBSCRIPTION_ID_META_KEY[0]
+    final fun <get-SUBSCRIPTION_ID_META_KEY>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/SUBSCRIPTION_ID_META_KEY.<get-SUBSCRIPTION_ID_META_KEY>|<get-SUBSCRIPTION_ID_META_KEY>(){}[0]
 final const val io.modelcontextprotocol.kotlin.sdk/LIB_VERSION // io.modelcontextprotocol.kotlin.sdk/LIB_VERSION|{}LIB_VERSION[0]
     final fun <get-LIB_VERSION>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk/LIB_VERSION.<get-LIB_VERSION>|<get-LIB_VERSION>(){}[0]
 

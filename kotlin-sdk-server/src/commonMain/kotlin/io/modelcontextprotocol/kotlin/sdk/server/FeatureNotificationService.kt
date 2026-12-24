@@ -1,7 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.modelcontextprotocol.kotlin.sdk.types.Notification
 import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
@@ -10,8 +9,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
+import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +26,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
+
+private val SUBSCRIPTION_CLOSE_TIMEOUT: Duration = 1.seconds
 
 /**
  * Represents an event for the notification service.
@@ -41,7 +47,8 @@ private sealed class NotificationEvent(open val timestamp: Long)
  * @property timestamp Timestamp at which this event was created.
  * @property notification The notification associated with the event.
  */
-private class SendEvent(override val timestamp: Long, val notification: Notification) : NotificationEvent(timestamp)
+private class SendEvent(override val timestamp: Long, val notification: ServerNotification) :
+    NotificationEvent(timestamp)
 
 /** Represents an event marking the end of notification processing. */
 private class EndEvent(override val timestamp: Long) : NotificationEvent(timestamp)
@@ -82,8 +89,12 @@ private class SessionNotificationJob {
         job = scope.launch {
             events.takeWhile { it !is EndEvent }.collect { event ->
                 when (event) {
-                    is SendEvent -> {
+                    is SendEvent -> try {
                         handleSendNotificationEvent(event, session, fromTimestamp)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.warn(e) { "Failed to notify sessionId: ${session.sessionId}" }
                     }
 
                     else -> {
@@ -113,7 +124,9 @@ private class SessionNotificationJob {
             is PromptListChangedNotification,
             is ResourceListChangedNotification,
             is ToolListChangedNotification,
-            -> {
+            -> if (session.protocolVersion == null) {
+                logger.debug { "Skipping list changed notification for sessionId: ${session.sessionId}: no handshake" }
+            } else {
                 logger.info { "Sending list changed notification for sessionId: ${session.sessionId}" }
                 session.notification(notification)
             }
@@ -206,6 +219,7 @@ internal class FeatureNotificationService(
     notificationBufferCapacity: Int = Channel.UNLIMITED,
     @OptIn(ExperimentalTime::class)
     private val clock: Clock = Clock.System,
+    private val maxOpenSubscriptions: Int = MAX_OPEN_SUBSCRIPTIONS,
 ) {
     /** Coroutine scope used to handle asynchronous notifications. */
     private val notificationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -221,6 +235,10 @@ internal class FeatureNotificationService(
 
     /** Notification jobs associated with sessions. */
     private val sessionNotificationJobs = atomic(persistentMapOf<ServerSessionKey, SessionNotificationJob>())
+
+    private val listenSubscriptions = atomic(persistentSetOf<ListenSubscription>())
+
+    private val closed = atomic(false)
 
     private val logger = KotlinLogging.logger {}
 
@@ -324,8 +342,29 @@ internal class FeatureNotificationService(
         }
     }
 
+    internal fun openSubscription(session: ServerSession, subscription: ListenSubscription): Boolean {
+        val before = listenSubscriptions.getAndUpdate { open ->
+            if (open.size < maxOpenSubscriptions) open.adding(subscription) else open
+        }
+        if (before.size >= maxOpenSubscriptions) return false
+        session.listenSubscriptions.update { it.adding(subscription) }
+        if (closed.value) subscription.end()
+        return true
+    }
+
+    internal fun closeSubscription(session: ServerSession, subscription: ListenSubscription) {
+        listenSubscriptions.update { it.removing(subscription) }
+        session.listenSubscriptions.update { it.removing(subscription) }
+    }
+
+    internal fun offerToListenStreams(notification: ServerNotification) {
+        listenSubscriptions.value.forEach { it.offer(notification) }
+    }
+
     /** Emits a notification to all active sessions. */
-    private fun emit(notification: Notification) {
+    internal fun emit(notification: ServerNotification) {
+        offerToListenStreams(notification)
+
         // Create a timestamp before emit to ensure notifications are processed in order
         val timestamp = getCurrentTimestamp()
 
@@ -356,6 +395,12 @@ internal class FeatureNotificationService(
 
     suspend fun close() {
         logger.info { "Closing feature notification service" }
+
+        closed.value = true
+        val streams = listenSubscriptions.value
+        streams.forEach { it.end() }
+        withTimeoutOrNull(SUBSCRIPTION_CLOSE_TIMEOUT) { streams.forEach { it.job.join() } }
+            ?: logger.warn { "Listen streams did not end within $SUBSCRIPTION_CLOSE_TIMEOUT" }
 
         // Making sure all emitting jobs are completed
         emitJobs.value.joinAll()

@@ -2,9 +2,6 @@
 # Separate from conformance-baseline.yml: a scenario can pass at one version and fail at another.
 server:
   # SEP-2575 subscriptions/listen
-  - server-stateless:sep-2575-server-sends-subscription-ack
-  - server-stateless:sep-2575-server-tags-subscription-id
-  - server-stateless:sep-2575-server-honors-notification-filter
   - server-stateless:sep-2575-server-sends-tools-list-changed-on-subscription
   - server-stateless:sep-2575-server-sends-prompts-list-changed-on-subscription
   # SEP-2106 JSON Schema keywords
