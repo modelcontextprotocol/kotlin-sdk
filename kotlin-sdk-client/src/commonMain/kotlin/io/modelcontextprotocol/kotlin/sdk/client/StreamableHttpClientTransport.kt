@@ -47,6 +47,7 @@ import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -213,7 +214,8 @@ public class StreamableHttpClientTransport(
 
         if (response.status == HttpStatusCode.Accepted) {
             if (message is JSONRPCNotification && message.method == "notifications/initialized") {
-                openStandaloneStream(onResumptionToken = options?.onResumptionToken)
+                // connect() must not return before the server can route requests to this client.
+                openStandaloneStream(onResumptionToken = options?.onResumptionToken).await()
             }
             return
         }
@@ -319,21 +321,29 @@ public class StreamableHttpClientTransport(
         logger.debug { "Session terminated successfully" }
     }
 
-    private fun openStandaloneStream(onResumptionToken: ((String) -> Unit)?) {
+    /** Returns a deferred that completes once the first connection attempt has been answered or has failed. */
+    private fun openStandaloneStream(onResumptionToken: ((String) -> Unit)?): CompletableDeferred<Unit> {
+        val firstAttemptDone = CompletableDeferred<Unit>()
         // Cancel-and-replace: cancel() signals the previous job, join() inside
         // the new coroutine ensures it completes before we start collecting.
         // This is intentionally non-suspend to avoid blocking performSend.
         val previousJob = standaloneSseJob
         previousJob?.cancel()
         standaloneSseJob = scope.launch(CoroutineName("StreamableHttpTransport.collect#${hashCode()}")) {
-            previousJob?.join()
-            runSseStream(
-                resumptionToken = null,
-                replayMessageId = null,
-                onResumptionToken = onResumptionToken,
-                initialServerRetryDelay = null,
-            )
+            try {
+                previousJob?.join()
+                runSseStream(
+                    resumptionToken = null,
+                    replayMessageId = null,
+                    onResumptionToken = onResumptionToken,
+                    initialServerRetryDelay = null,
+                    firstAttemptDone = firstAttemptDone,
+                )
+            } finally {
+                firstAttemptDone.complete(Unit)
+            }
         }
+        return firstAttemptDone
     }
 
     /**
@@ -366,6 +376,7 @@ public class StreamableHttpClientTransport(
         replayMessageId: RequestId?,
         onResumptionToken: ((String) -> Unit)?,
         initialServerRetryDelay: Duration?,
+        firstAttemptDone: CompletableDeferred<Unit>? = null,
     ) {
         var lastEventId = resumptionToken
         var serverRetryDelay = initialServerRetryDelay
@@ -380,7 +391,9 @@ public class StreamableHttpClientTransport(
             needsDelay = true
 
             // Connect
-            val session = when (val cr = connectSse(lastEventId)) {
+            val connectResult = connectSse(lastEventId)
+            firstAttemptDone?.complete(Unit)
+            val session = when (val cr = connectResult) {
                 is ConnectResult.Success -> {
                     attempt = 0
                     cr.session

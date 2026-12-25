@@ -68,9 +68,54 @@ private val SSE_SESSION_CLOSE_TIMEOUT: Duration = 1.seconds
  * If [StreamableHttpServerTransport.Configuration.enableJsonResponse] is true, the session is null.
  * Otherwise, the session is not null.
  */
-private class SessionContext(val session: ServerSSESession?, val call: ApplicationCall) {
+private class SessionContext(session: ServerSSESession?, val call: ApplicationCall) {
+    /** Null only for a reserved standalone stream whose SSE session is not attached yet. */
+    var session: ServerSSESession? = session
+        private set
+
     /** Completed when the transport drops this stream; the GET handler waits on it. */
     val released: CompletableDeferred<Unit> = CompletableDeferred()
+
+    /** Serializes standalone-stream emits with [attach], so messages held back by a reservation stay in order. */
+    private val gate = Mutex()
+    private val held = mutableListOf<JSONRPCMessage>()
+
+    /** Emits [message] through [emit], or holds it back until [attach] if no SSE session is attached yet. */
+    suspend fun deliver(message: JSONRPCMessage, emit: suspend (ServerSSESession?) -> Unit) = gate.withLock {
+        if (session == null) {
+            // A reservation whose handler never ran must not grow without bound: drop like a send with no stream.
+            if (held.size < MAX_HELD_MESSAGES) held += message
+        } else {
+            emit(session)
+        }
+    }
+
+    /** Attaches the SSE session, then replays what was held back before any later [deliver] can run. */
+    suspend fun attach(
+        sseSession: ServerSSESession,
+        first: suspend () -> Unit,
+        emit: suspend (JSONRPCMessage) -> Unit,
+    ) = gate.withLock {
+        session = sseSession
+        first()
+        held.forEach { emit(it) }
+        held.clear()
+    }
+}
+
+private const val MAX_HELD_MESSAGES = 1_000
+
+/** The standalone stream a GET request reserved before the SSE response started, claimed by its handler. */
+private val ReservedStandaloneStream = AttributeKey<ReservedStandalone>("McpReservedStandaloneStream")
+
+private class ReservedStandalone(val stream: SessionContext, val release: () -> Unit)
+
+/**
+ * Drops the stream this GET reserved if its handler is done without having attached it (it returned early or
+ * failed), so that it neither keeps holding messages back nor the slot of the standalone stream.
+ */
+internal fun ApplicationCall.releaseReservedStandaloneStream() {
+    attributes.getOrNull(ReservedStandaloneStream)?.release?.invoke()
 }
 
 /** Why a POST was not registered. */
@@ -288,8 +333,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             require(message !is JSONRPCResponse && message !is JSONRPCError) {
                 "Cannot send a response on a standalone SSE stream unless resuming a previous client request"
             }
-            val standaloneStream = streamsMapping[STANDALONE_SSE_STREAM_ID] ?: return
-            emitOnStream(STANDALONE_SSE_STREAM_ID, standaloneStream.session, message)
+            sendOnStandaloneStream(message)
             return
         }
 
@@ -299,8 +343,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         // standalone GET stream before the lookup below, so a notification for an already-retired
         // request is delivered there instead of becoming a spurious error.
         if (configuration.enableJsonResponse && !isTerminated) {
-            val standaloneStream = streamsMapping[STANDALONE_SSE_STREAM_ID]
-            standaloneStream?.let { emitOnStream(STANDALONE_SSE_STREAM_ID, it.session, message) }
+            sendOnStandaloneStream(message)
             return
         }
 
@@ -600,7 +643,6 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         val sseSession = session ?: error("Server session can't be null for streaming GET requests")
 
         if (!call.validateAcceptsEventStream()) return
-
         if (!validateSession(call) || !validateProtocolVersion(call)) return
 
         configuration.eventStore?.let { store ->
@@ -612,17 +654,17 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
         // SSE headers (Content-Type, Cache-Control, Connection) are already set by the framework's SSE handler
         flushSse(sseSession)
-        val newContext = SessionContext(sseSession, call)
-        streamMutex.withLock {
-            if (closed.load()) return
-            // Release the stream this one replaces; its own handler then returns and closes it.
-            streamsMapping.put(STANDALONE_SSE_STREAM_ID, newContext)?.released?.complete(Unit)
-        }
+        // Normally reserved by the route before the response started; other embedders reserve it here.
+        val newContext = call.attributes.getOrNull(ReservedStandaloneStream)?.stream ?: reserve(call) ?: return
         val clientProtocolVersion =
             call.request.header(MCP_PROTOCOL_VERSION_HEADER) ?: DEFAULT_NEGOTIATED_PROTOCOL_VERSION
-        maybeSendPrimingEvent(STANDALONE_SSE_STREAM_ID, sseSession, clientProtocolVersion)
         // Keep the stream open until the client leaves, a newer GET replaces it, or the transport closes.
         try {
+            newContext.attach(
+                sseSession,
+                first = { maybeSendPrimingEvent(STANDALONE_SSE_STREAM_ID, sseSession, clientProtocolVersion) },
+                emit = { emitOnStream(STANDALONE_SSE_STREAM_ID, sseSession, it) },
+            )
             newContext.released.await()
         } finally {
             // Atomic compare-and-remove — only evict our own entry, not a replacement's.
@@ -860,6 +902,38 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         } catch (_: Exception) {
             releaseStream(streamId, session)
         }
+    }
+
+    private suspend fun sendOnStandaloneStream(message: JSONRPCMessage) {
+        val stream = streamsMapping[STANDALONE_SSE_STREAM_ID] ?: return
+        stream.deliver(message) { emitOnStream(STANDALONE_SSE_STREAM_ID, it, message) }
+    }
+
+    /**
+     * Makes this transport route server-initiated messages to the standalone stream of a GET [call] that was
+     * accepted but whose SSE response has not started. Ktor starts the response before the `sse {}` handler runs,
+     * so a client may see it, and send a request, before [handleGetRequest] could register anything. Messages
+     * sent in the meantime are held back and replayed once the handler attaches its SSE session.
+     */
+    internal suspend fun reserveStandaloneStream(call: ApplicationCall) {
+        reserve(call)
+    }
+
+    private suspend fun reserve(call: ApplicationCall): SessionContext? {
+        val reservation = SessionContext(null, call)
+        streamMutex.withLock {
+            if (closed.load()) return null
+            // Release the stream this one replaces; its own handler then returns and closes it.
+            streamsMapping.put(STANDALONE_SSE_STREAM_ID, reservation)?.released?.complete(Unit)
+        }
+        call.attributes.put(
+            ReservedStandaloneStream,
+            ReservedStandalone(reservation) {
+                streamsMapping.remove(STANDALONE_SSE_STREAM_ID, reservation)
+                reservation.released.complete(Unit)
+            },
+        )
+        return reservation
     }
 
     /** Evicts the stream [streamId] if [session] still serves it, and releases a GET handler waiting on it. */
