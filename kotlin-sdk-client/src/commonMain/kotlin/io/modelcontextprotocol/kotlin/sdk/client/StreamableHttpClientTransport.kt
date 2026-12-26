@@ -164,6 +164,9 @@ public class StreamableHttpClientTransport(
     /** Request streams being resumed until they deliver their response, by request id. */
     private val resumedStreams = atomic(persistentMapOf<RequestId, Job>())
 
+    /** Arguments to repeat as headers, by tool name. */
+    private val toolParameterHeaders = atomic(persistentMapOf<String, List<ToolParameterHeader>>())
+
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
     /** Result of an SSE stream collection. Reconnect when [hasPrimingEvent] is true and [receivedResponse] is false. */
@@ -176,6 +179,11 @@ public class StreamableHttpClientTransport(
 
     override suspend fun initialize() {
         logger.debug { "Client transport is starting..." }
+    }
+
+    /** Replaces the arguments of [tool] that later `tools/call` requests repeat as headers. */
+    internal fun setToolParameterHeaders(tool: String, headers: List<ToolParameterHeader>) {
+        toolParameterHeaders.update { if (headers.isEmpty()) it.removing(tool) else it.putting(tool, headers) }
     }
 
     /**
@@ -480,8 +488,8 @@ public class StreamableHttpClientTransport(
     }
 
     /**
-     * Restates a request's method and named subject as headers, so an intermediary can route on them
-     * without parsing the body.
+     * Restates a request's method, named subject and annotated tool arguments as headers, so an
+     * intermediary can route on them without parsing the body.
      *
      * Requests only: the revision leaves header requirements for posted notifications undefined, and
      * a receiver cross-checking them against a notification would be checking a rule nobody wrote.
@@ -501,7 +509,14 @@ public class StreamableHttpClientTransport(
             append(MCP_METHOD_HEADER, message.method)
 
             val nameKey = NAME_BEARING_METHODS[message.method] ?: return@headers
-            params.stringValue(nameKey)?.let { append(MCP_NAME_HEADER, it.encodeMcpHeaderValue()) }
+            val name = params.stringValue(nameKey) ?: return@headers
+            append(MCP_NAME_HEADER, name.encodeMcpHeaderValue())
+
+            if (message.method != Method.Defined.ToolsCall.value) return@headers
+            val arguments = params["arguments"] as? JsonObject ?: return@headers
+            toolParameterHeaders.value[name]?.forEach { header ->
+                header.valueIn(arguments)?.let { append("Mcp-Param-${header.name}", it.encodeMcpHeaderValue()) }
+            }
         }
     }
 
