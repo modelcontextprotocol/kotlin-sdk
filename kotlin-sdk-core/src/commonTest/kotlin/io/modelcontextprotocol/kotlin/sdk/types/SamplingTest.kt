@@ -238,7 +238,7 @@ class SamplingTest {
     @Test
     fun `SamplingContentSerializer encoding an empty list throws`() {
         val h = Holder(content = emptyList())
-        assertFailsWith<SerializationException> {
+        assertFailsWith<IllegalStateException> {
             McpJson.encodeToString(Holder.serializer(), h)
         }
     }
