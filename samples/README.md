@@ -13,6 +13,7 @@ For background on the protocol itself, see the [MCP documentation](https://model
 | [kotlin-mcp-server](./kotlin-mcp-server)               | Server            | STDIO, SSE      | Tools, Resources, Prompts          |
 | [weather-stdio-server](./weather-stdio-server)         | Server            | STDIO           | Tools                              |
 | [kotlin-mcp-client](./kotlin-mcp-client)               | Client            | STDIO           | Tool discovery & invocation        |
+| [parallel-clients](./parallel-clients)                 | Client            | Streamable HTTP | Sessions, logging notifications    |
 | [notebooks](./notebooks)                               | Client (Notebook) | Streamable HTTP | Tool discovery & invocation        |
 
 ## Getting Started
@@ -22,6 +23,7 @@ For background on the protocol itself, see the [MCP documentation](https://model
 - **Building a client?** Open the [notebooks](./notebooks) sample for a step-by-step walkthrough,
   or see [kotlin-mcp-client](./kotlin-mcp-client) for a full CLI client with Anthropic API
   integration.
+- **Running several clients at once?** See [parallel-clients](./parallel-clients).
 
 ## Samples
 
@@ -55,6 +57,13 @@ Includes Claude Desktop integration instructions.
 An interactive CLI client that connects to any MCP server over STDIO and routes queries through
 Anthropic's Claude API, bridging MCP tools with LLM conversations.
 [Read more →](./kotlin-mcp-client)
+
+### Parallel MCP Clients
+
+Three clients working with one Streamable HTTP server concurrently, using Kotlin coroutines. Each
+client has its own session and notification handler, calls a tool that sends logging notifications,
+and receives only the notifications of its own call. Self-contained: the server runs in-process.
+[Read more →](./parallel-clients)
 
 ### MCP Client Notebook
 

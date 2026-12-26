@@ -31,6 +31,7 @@ jobs:
           - kotlin-mcp-client
           - kotlin-mcp-server
           - kotlinlang-mcp-server
+          - parallel-clients
           - simple-streamable-server
           - weather-stdio-server
 
