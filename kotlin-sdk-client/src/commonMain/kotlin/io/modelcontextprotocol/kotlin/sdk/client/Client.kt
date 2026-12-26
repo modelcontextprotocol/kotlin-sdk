@@ -980,6 +980,10 @@ public open class Client(private val clientInfo: Implementation, options: Client
     /**
      * Lists all available tools on the server.
      *
+     * On the request-scoped lifecycle over Streamable HTTP, a tool with an invalid `x-mcp-header`
+     * annotation is left out, and the arguments the other tools annotate are sent as `Mcp-Param-*`
+     * headers by later [callTool] calls.
+     *
      * @param request A request object for listing tools (usually empty).
      * @param options Optional request options.
      * @param cacheMode How the response cache participates; effective only on the request-scoped
@@ -991,8 +995,37 @@ public open class Client(private val clientInfo: Implementation, options: Client
         request: ListToolsRequest = ListToolsRequest(),
         options: RequestOptions? = null,
         cacheMode: CacheMode = CacheMode.Use,
-    ): ListToolsResult = cached(request.method.value, "", cacheMode, cacheable = request.params?.cursor == null) {
-        request(request, options)
+    ): ListToolsResult {
+        // Read before suspending: by the time the listing arrives, the client may have reconnected.
+        val transport = transport
+        val result = cached(request.method.value, "", cacheMode, cacheable = request.params?.cursor == null) {
+            request<ListToolsResult>(request, options)
+        }
+        return adoptParameterHeaders(result, transport)
+    }
+
+    /**
+     * Hands the `x-mcp-header` annotations in [listed] to [transport], which needs them to send
+     * `Mcp-Param-*` headers, and drops the tools whose annotations are invalid.
+     *
+     * Runs on cached listings too: another client sharing the store may have fetched them.
+     */
+    private fun adoptParameterHeaders(listed: ListToolsResult, transport: Transport?): ListToolsResult {
+        if (transport !is StreamableHttpClientTransport) return listed
+        if (transport.protocolVersion?.let(::isModernProtocolVersion) != true) return listed
+
+        return listed.copy(
+            tools = listed.tools.filter { tool ->
+                val headers = try {
+                    tool.inputSchema.parameterHeaders()
+                } catch (e: IllegalArgumentException) {
+                    logger.warn { "Leaving out tool '${tool.name}': ${e.message}" }
+                    null
+                }
+                transport.setToolParameterHeaders(tool.name, headers.orEmpty())
+                headers != null
+            },
+        )
     }
 
     /**
