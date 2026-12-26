@@ -136,12 +136,11 @@ public fun Route.mcp(
         )
     }
 
-    installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
-
     val transportManager = TransportManager<SseServerTransport>()
 
     // Only the SSE GET: this route may be the routing root, whose other handlers must not be cancelled.
     method(HttpMethod.Get) {
+        installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
         installCancelCallOnClose()
         sse {
             mcpSseEndpoint("", transportManager, maxRequestBodySize, block)
@@ -150,7 +149,7 @@ public fun Route.mcp(
 
     post {
         mcpPostEndpoint(transportManager)
-    }
+    }.installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
 }
 
 /**
@@ -221,15 +220,17 @@ private fun Application.mcpStreamableHttp(
 
     routing {
         route(path) {
-            installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
-            installCancelCallOnClose()
-            installGetSessionGuard(sessions)
-
-            sse {
-                // Already checked by the session guard.
-                val transport = call.request.sessionId()?.let { sessions.touch(it) } ?: return@sse
-                sseHeartbeatConfig?.let { config -> heartbeat(config) }
-                transport.handleRequest(this, call)
+            // Transport plugins must not apply to child routes such as the public Server Card.
+            method(HttpMethod.Get) {
+                installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
+                installCancelCallOnClose()
+                installGetSessionGuard(sessions)
+                sse {
+                    // Already checked by the session guard.
+                    val transport = call.request.sessionId()?.let { sessions.touch(it) } ?: return@sse
+                    sseHeartbeatConfig?.let { config -> heartbeat(config) }
+                    transport.handleRequest(this, call)
+                }
             }
 
             post {
@@ -238,10 +239,16 @@ private fun Application.mcpStreamableHttp(
                 } else {
                     call.withStreamableSession(sessions) { transport -> transport.handleRequest(null, call) }
                 }
+            }.apply {
+                installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
+                installCancelCallOnClose()
             }
 
             delete {
                 call.withStreamableSession(sessions) { transport -> transport.handleRequest(null, call) }
+            }.apply {
+                installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
+                installCancelCallOnClose()
             }
         }
     }
@@ -325,20 +332,18 @@ private fun Application.mcpStatelessStreamableHttp(
 
     routing {
         route(path) {
-            installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
-
             post {
                 mcpDualEraStreamableHttpEndpoint(
                     configuration = configuration,
                     block = block,
                 )
-            }
+            }.installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
             get {
                 call.rejectUnsupportedMethod()
-            }
+            }.installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
             delete {
                 call.rejectUnsupportedMethod()
-            }
+            }.installDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
         }
     }
 }

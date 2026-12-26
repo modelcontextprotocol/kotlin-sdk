@@ -115,6 +115,12 @@ public final class io/modelcontextprotocol/kotlin/sdk/client/ClientOptions : io/
 	public final fun getVersionNegotiation ()Lio/modelcontextprotocol/kotlin/sdk/client/VersionNegotiationMode;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/client/DiscoveredServerCard {
+	public final fun getCard ()Lio/modelcontextprotocol/kotlin/sdk/types/servercard/ServerCard;
+	public final fun trustedExtensionsInfo (ILjava/lang/String;)Ljava/util/Map;
+	public static synthetic fun trustedExtensionsInfo$default (Lio/modelcontextprotocol/kotlin/sdk/client/DiscoveredServerCard;ILjava/lang/String;ILjava/lang/Object;)Ljava/util/Map;
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/client/InMemoryResponseCacheStore : io/modelcontextprotocol/kotlin/sdk/client/ResponseCacheStore {
 	public fun <init> ()V
 	public fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -152,6 +158,56 @@ public abstract interface class io/modelcontextprotocol/kotlin/sdk/client/Respon
 	public abstract fun get (Lio/modelcontextprotocol/kotlin/sdk/client/CacheKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun invalidate (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun put (Lio/modelcontextprotocol/kotlin/sdk/client/CacheKey;Lio/modelcontextprotocol/kotlin/sdk/client/CacheEntry;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/client/ServerCardClient : java/lang/AutoCloseable {
+	public fun <init> ()V
+	public fun <init> (Lio/ktor/client/HttpClient;Z)V
+	public synthetic fun <init> (Lio/ktor/client/HttpClient;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun discoverServerCards (Lio/modelcontextprotocol/kotlin/sdk/types/servercard/AiCatalog;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun fetchAiCatalog (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun fetchAiCatalog$default (Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardClient;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun fetchServerCard (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun fetchServerCard$default (Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardClient;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/client/ServerCardDiscoveryEntry {
+	public final fun getIdentifier ()Ljava/lang/String;
+	public final fun getResult-d1pmJ48 ()Ljava/lang/Object;
+}
+
+public abstract interface class io/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult {
+	public abstract fun getCacheControl ()Ljava/lang/String;
+	public abstract fun getEtag ()Ljava/lang/String;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$Fetched : io/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$Fetched;
+	public static synthetic fun copy$default (Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$Fetched;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$Fetched;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCacheControl ()Ljava/lang/String;
+	public final fun getDocument ()Ljava/lang/Object;
+	public fun getEtag ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$NotModified : io/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$NotModified;
+	public static synthetic fun copy$default (Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$NotModified;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/modelcontextprotocol/kotlin/sdk/client/ServerCardFetchResult$NotModified;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCacheControl ()Ljava/lang/String;
+	public fun getEtag ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/modelcontextprotocol/kotlin/sdk/client/SseClientTransport : io/modelcontextprotocol/kotlin/sdk/shared/AbstractClientTransport {

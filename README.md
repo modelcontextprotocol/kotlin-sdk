@@ -32,6 +32,7 @@ standardized protocol interface.
     * [Server Capabilities](#server-capabilities)
     * [Client Capabilities](#client-capabilities)
   * [Server Features](#server-features)
+    * [Server Cards (experimental)](#server-cards-experimental)
     * [Prompts](#prompts)
     * [Resources](#resources)
     * [Tools](#tools)
@@ -293,6 +294,27 @@ Clients declare their capabilities to inform servers what features they support:
 
 The `Server` API lets you wire prompts, resources, and tools with only a few lines of Kotlin. Each feature is registered
 up front and then resolved lazily when a client asks for it, so your handlers stay small and suspendable.
+
+#### Server Cards (experimental)
+
+[SEP-2127 Server Cards](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+describe remote MCP connectivity before a session starts. Opt in with `@OptIn(ExperimentalMcpApi::class)`.
+In Ktor, register `mcpServerCard("/mcp/server-card", card)` alongside your `/mcp` transport and
+`mcpAiCatalog(catalog)` at the routing root to publish `/.well-known/ai-catalog.json`. Point the
+catalog entry at the public HTTPS card URL, and keep the card's identity and remote settings consistent
+with the live server. Both routes serve public metadata; never include credentials.
+
+On the client, `ServerCardClient().use { ... }` uses your platform's installed Ktor engine. Call
+`fetchServerCard("https://example.com/mcp/server-card")` for a known card, or `fetchAiCatalog("example.com")`
+and pass the returned catalog to `discoverServerCards`. Each matching entry returns either a
+discovered card or its own error. Pass a cached ETag back on a later fetch, and reuse the cached
+document if the result is `NotModified`.
+
+Cards are advisory: verify their claims against the live connection. Use `trustedExtensionsInfo`
+with the chosen remote and its URL after variable substitution. It only returns metadata for
+same-origin HTTPS cards fetched without redirects; inline cards and loopback HTTP are never trusted.
+When injecting a credential-free Ktor client, set `injectedClientDoesNotFollowRedirects` only if
+both that client and its engine refuse redirects. You remain responsible for closing the injected client.
 
 #### Prompts
 
