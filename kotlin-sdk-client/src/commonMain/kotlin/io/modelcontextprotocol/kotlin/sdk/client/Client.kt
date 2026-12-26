@@ -996,20 +996,22 @@ public open class Client(private val clientInfo: Implementation, options: Client
         options: RequestOptions? = null,
         cacheMode: CacheMode = CacheMode.Use,
     ): ListToolsResult {
+        // Read before suspending: by the time the listing arrives, the client may have reconnected.
+        val transport = transport
         val result = cached(request.method.value, "", cacheMode, cacheable = request.params?.cursor == null) {
             request<ListToolsResult>(request, options)
         }
-        return adoptParameterHeaders(result)
+        return adoptParameterHeaders(result, transport)
     }
 
     /**
-     * Hands the `x-mcp-header` annotations in [listed] to the transport, which needs them to send
+     * Hands the `x-mcp-header` annotations in [listed] to [transport], which needs them to send
      * `Mcp-Param-*` headers, and drops the tools whose annotations are invalid.
      *
      * Runs on cached listings too: another client sharing the store may have fetched them.
      */
-    private fun adoptParameterHeaders(listed: ListToolsResult): ListToolsResult {
-        val transport = transport as? StreamableHttpClientTransport ?: return listed
+    private fun adoptParameterHeaders(listed: ListToolsResult, transport: Transport?): ListToolsResult {
+        if (transport !is StreamableHttpClientTransport) return listed
         if (_protocolVersion.value?.let(::isModernProtocolVersion) != true) return listed
 
         return listed.copy(

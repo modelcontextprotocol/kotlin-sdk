@@ -15,6 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.client.CacheEntry
+import io.modelcontextprotocol.kotlin.sdk.client.CacheKey
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.client.InMemoryResponseCacheStore
@@ -26,7 +28,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -145,6 +149,36 @@ class ToolParameterHeadersTest {
     }
 
     @Test
+    fun `should keep the headers of earlier pages`() = runClientTest {
+        val client = connect("query" to """{"properties":{"region":{"type":"string","x-mcp-header":"Region"}}}""")
+        client.listTools()
+
+        schemas = mapOf("other" to """{"properties":{}}""")
+        client.listTools(ListToolsRequest(PaginatedRequestParams(cursor = "2")))
+
+        client.paramHeaders("query", mapOf("region" to "r")) shouldContainExactly mapOf("Mcp-Param-Region" to "r")
+    }
+
+    @Test
+    fun `should not apply a listing to a later connection`() = runClientTest {
+        lateinit var client: Client
+        val reconnecting = object : ResponseCacheStore by InMemoryResponseCacheStore() {
+            override suspend fun put(key: CacheKey, entry: CacheEntry) {
+                client.close()
+                client.connect(transport())
+            }
+        }
+        client = connect(
+            "query" to """{"properties":{"region":{"type":"string","x-mcp-header":"Region"}}}""",
+            cache = reconnecting,
+        )
+
+        client.listTools()
+
+        client.paramHeaders("query", mapOf("region" to "r")).shouldBeEmpty()
+    }
+
+    @Test
     fun `should send headers for a listing another client cached`() = runClientTest {
         val store = InMemoryResponseCacheStore()
         val tool = "query" to """{"properties":{"region":{"type":"string","x-mcp-header":"Region"}}}"""
@@ -178,6 +212,11 @@ class ToolParameterHeadersTest {
         cache: ResponseCacheStore? = null,
     ): Client {
         schemas = tools.toMap()
+        val options = ClientOptions(versionNegotiation = mode, responseCache = cache, cachePartition = "test")
+        return Client(Implementation("client", "1.0"), options).apply { connect(transport()) }
+    }
+
+    private fun transport(): StreamableHttpClientTransport {
         val engine = MockEngine { data ->
             val message = (data.body as? TextContent)?.let { McpJson.decodeFromString<JSONRPCMessage>(it.text) }
             val request = message as? JSONRPCRequest
@@ -191,10 +230,7 @@ class ToolParameterHeadersTest {
                 )
             }
         }
-        val options = ClientOptions(versionNegotiation = mode, responseCache = cache, cachePartition = "test")
-        return Client(Implementation("client", "1.0"), options).apply {
-            connect(StreamableHttpClientTransport(HttpClient(engine) { install(SSE) }, "http://localhost/mcp"))
-        }
+        return StreamableHttpClientTransport(HttpClient(engine) { install(SSE) }, "http://localhost/mcp")
     }
 
     private fun resultOf(method: String): String? = when (method) {
