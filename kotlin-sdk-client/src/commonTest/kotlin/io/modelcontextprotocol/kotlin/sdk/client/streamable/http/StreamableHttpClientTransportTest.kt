@@ -319,6 +319,19 @@ class StreamableHttpClientTransportTest {
     }
 
     @Test
+    fun `should fail the send with the HTTP error for a 4xx body that is not JSON-RPC`() = runTest {
+        val transport = createTransport { respond("Not Found", HttpStatusCode.NotFound) }
+        transport.start()
+        try {
+            val exception = shouldThrow<McpException> { transport.send(request) }
+
+            exception.cause.shouldBeInstanceOf<StreamableHttpError>().code shouldBe 404
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
     fun `should fail the send without calling onError for an unexpected content type`() = runTest {
         val transport = createTransport {
             respond("not JSON", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/plain"))
