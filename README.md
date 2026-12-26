@@ -32,6 +32,7 @@ standardized protocol interface.
     * [Server Capabilities](#server-capabilities)
     * [Client Capabilities](#client-capabilities)
   * [Server Features](#server-features)
+    * [Server Cards (experimental)](#server-cards-experimental)
     * [Prompts](#prompts)
     * [Resources](#resources)
     * [Tools](#tools)
@@ -293,6 +294,15 @@ Clients declare their capabilities to inform servers what features they support:
 
 The `Server` API lets you wire prompts, resources, and tools with only a few lines of Kotlin. Each feature is registered
 up front and then resolved lazily when a client asks for it, so your handlers stay small and suspendable.
+
+#### Server Cards (experimental)
+
+[SEP-2127 Server Cards](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+describe remote MCP connectivity before a session starts. Opt in with `@OptIn(ExperimentalMcpApi::class)`.
+In Ktor, register `mcpServerCard("/mcp/server-card", card)` alongside your `/mcp` transport and
+`mcpAiCatalog(catalog)` at the routing root to publish `/.well-known/ai-catalog.json`. Point the
+catalog entry at the public HTTPS card URL, and keep the card's identity and remote settings consistent
+with the live server. Both routes serve public metadata; never include credentials.
 
 #### Prompts
 
