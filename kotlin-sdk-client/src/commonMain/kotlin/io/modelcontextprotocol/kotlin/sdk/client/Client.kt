@@ -1012,7 +1012,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
      */
     private fun adoptParameterHeaders(listed: ListToolsResult, transport: Transport?): ListToolsResult {
         if (transport !is StreamableHttpClientTransport) return listed
-        if (_protocolVersion.value?.let(::isModernProtocolVersion) != true) return listed
+        if (transport.protocolVersion?.let(::isModernProtocolVersion) != true) return listed
 
         return listed.copy(
             tools = listed.tools.filter { tool ->
