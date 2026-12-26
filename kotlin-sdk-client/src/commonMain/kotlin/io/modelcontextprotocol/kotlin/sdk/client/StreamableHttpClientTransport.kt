@@ -59,7 +59,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -267,7 +266,7 @@ public class StreamableHttpClientTransport(
         if (status == HttpStatusCode.NotFound && sessionId != null) return null
         val error = try {
             McpJson.decodeFromString<JSONRPCMessage>(body) as? JSONRPCError
-        } catch (_: SerializationException) {
+        } catch (_: IllegalArgumentException) {
             null
         }
         return error?.takeIf { it.id == message.id }
