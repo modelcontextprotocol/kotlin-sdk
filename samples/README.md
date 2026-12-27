@@ -14,6 +14,7 @@ For background on the protocol itself, see the [MCP documentation](https://model
 | [weather-stdio-server](./weather-stdio-server)         | Server            | STDIO           | Tools                              |
 | [kotlin-mcp-client](./kotlin-mcp-client)               | Client            | STDIO           | Tool discovery & invocation        |
 | [notebooks](./notebooks)                               | Client (Notebook) | Streamable HTTP | Tool discovery & invocation        |
+| [parallel-tool-calls](./parallel-tool-calls)           | Server + Client   | Streamable HTTP | Concurrent tool calls from one client |
 
 ## Getting Started
 
@@ -61,3 +62,10 @@ Anthropic's Claude API, bridging MCP tools with LLM conversations.
 A Kotlin notebook that connects to a remote MCP server via Streamable HTTP and demonstrates ping,
 tool listing, and tool invocation — all in an interactive cell-by-cell format.
 [Read more →](./notebooks)
+
+### Parallel Tool Calls
+
+A single client that calls MCP tools concurrently over Streamable HTTP. The demo starts an
+embedded server and compares sequential and parallel `delayed-greet` calls, so the overlap is
+visible in the elapsed time.
+[Read more →](./parallel-tool-calls)
