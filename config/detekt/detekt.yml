@@ -3,9 +3,6 @@ config:
   warningsAsErrors: false
   checkExhaustiveness: false
 
-processors:
-  active: false
-
 console-reports:
   active: true
   exclude:
@@ -116,17 +113,6 @@ complexity:
   NestedBlockDepth:
     active: true
     allowedDepth: 4
-  NestedScopeFunctions:
-    active: false
-    allowedDepth: 1
-    functions:
-      - 'kotlin.apply'
-      - 'kotlin.run'
-      - 'kotlin.with'
-      - 'kotlin.let'
-      - 'kotlin.also'
-  ReplaceSafeCallChainWithRun:
-    active: false
   StringLiteralDuplication:
     active: false
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
@@ -160,6 +146,8 @@ coroutines:
       - 'IO'
       - 'Default'
       - 'Unconfined'
+  MissingStackTraceRecoverable:
+    active: false
   RedundantSuspendModifier:
     active: true
   SleepInsteadOfDelay:
@@ -380,14 +368,6 @@ naming:
 
 performance:
   active: true
-  ArrayPrimitive:
-    active: true
-  CouldBeSequence:
-    active: false
-    allowedOperations: 3
-  ForEachOnRange:
-    active: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
   SpreadOperator:
     active: false
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
@@ -395,6 +375,8 @@ performance:
     active: false
   UnnecessaryPartOfBinaryExpression:
     active: true
+  UnnecessarySubjectlessWhen:
+    active: false
   UnnecessaryTemporaryInstantiation:
     active: true
   UnnecessaryTypeCasting:
@@ -411,25 +393,9 @@ potential-bugs:
     ignorePlatformTypes: true
   CastToNullableType:
     active: false
-  CharArrayToStringCall:
-    active: false
   Deprecation:
     active: false
     aliases: ['DEPRECATION']
-  DontDowncastCollectionTypes:
-    active: false
-  DoubleMutabilityForCollection:
-    active: true
-    aliases: ['DoubleMutability']
-    mutableTypes:
-      - 'kotlin.collections.MutableList'
-      - 'kotlin.collections.MutableMap'
-      - 'kotlin.collections.MutableSet'
-      - 'java.util.ArrayList'
-      - 'java.util.LinkedHashSet'
-      - 'java.util.HashSet'
-      - 'java.util.LinkedHashMap'
-      - 'java.util.HashMap'
   ElseCaseInsteadOfExhaustiveWhen:
     active: false
     ignoredSubjectTypes: []
@@ -437,12 +403,17 @@ potential-bugs:
     active: true
   EqualsWithHashCodeExist:
     active: true
+  EqualsWithHashCodeUseSameFields:
+    active: false
+    allowHashCodeSubset: false
   ExitOutsideMain:
     active: false
   ExplicitGarbageCollectionCall:
     active: true
   HasPlatformType:
     active: true
+  IgnoredJavaDefaultMethod:
+    active: false
   IgnoredReturnValue:
     active: true
     restrictToConfig: true
@@ -468,16 +439,10 @@ potential-bugs:
     allowExplicitReturnType: true
   InvalidRange:
     active: true
-  IteratorHasNextCallsNextMethod:
-    active: true
-  IteratorNotThrowingNoSuchElementException:
-    active: true
   LateinitUsage:
     active: false
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
     ignoreOnClassesPattern: ''
-  MapGetWithNotNullAssertionOperator:
-    active: true
   MissingPackageDeclaration:
     active: true
     excludes: ['**/*.kts']
@@ -486,11 +451,6 @@ potential-bugs:
     mustInvokeSuperAnnotations:
       - 'androidx.annotation.CallSuper'
       - 'javax.annotation.OverridingMethodsMustInvokeSuper'
-  MissingUseCall:
-    active: false
-    ignoreClass:
-      - 'java.io.ByteArrayInputStream'
-      - 'java.io.ByteArrayOutputStream'
   NullCheckOnMutableProperty:
     active: false
   NullableToStringCall:
@@ -528,13 +488,111 @@ potential-bugs:
   WrongEqualsTypeParameter:
     active: true
 
+standard-library:
+  active: true
+  AlsoCouldBeApply:
+    active: false
+  ArrayPrimitive:
+    active: true
+  CharArrayToStringCall:
+    active: false
+  CouldBeSequence:
+    active: false
+    allowedOperations: 3
+  DontDowncastCollectionTypes:
+    active: false
+  DoubleMutabilityForCollection:
+    active: true
+    aliases: ['DoubleMutability']
+    mutableTypes:
+      - 'kotlin.collections.MutableList'
+      - 'kotlin.collections.MutableMap'
+      - 'kotlin.collections.MutableSet'
+      - 'java.util.ArrayList'
+      - 'java.util.LinkedHashSet'
+      - 'java.util.HashSet'
+      - 'java.util.LinkedHashMap'
+      - 'java.util.HashMap'
+  ForEachOnRange:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
+  IteratorHasNextCallsNextMethod:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
+    active: true
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  MissingUseCall:
+    active: false
+    ignoreClass:
+      - 'java.io.ByteArrayInputStream'
+      - 'java.io.ByteArrayOutputStream'
+  MultilineRawStringIndentation:
+    active: false
+    indentSize: 4
+    trimmingMethods:
+      - 'trimIndent'
+      - 'trimMargin'
+  NestedScopeFunctions:
+    active: false
+    allowedDepth: 1
+    functions:
+      - 'kotlin.apply'
+      - 'kotlin.run'
+      - 'kotlin.with'
+      - 'kotlin.let'
+      - 'kotlin.also'
+  RedundantHigherOrderMapUsage:
+    active: true
+  ReplaceSafeCallChainWithRun:
+    active: false
+  TrimMultilineRawString:
+    active: false
+    trimmingMethods:
+      - 'trimIndent'
+      - 'trimMargin'
+  UnnecessaryAny:
+    active: false
+  UnnecessaryApply:
+    active: true
+  UnnecessaryFilter:
+    active: true
+  UnnecessaryLet:
+    active: false
+  UnnecessaryReversed:
+    active: false
+  UseAnyOrNoneInsteadOfFind:
+    active: true
+  UseCheckNotNull:
+    active: true
+  UseCheckOrError:
+    active: true
+  UseEmptyCounterpart:
+    active: false
+  UseIfEmptyOrIfBlank:
+    active: false
+  UseIsNullOrEmpty:
+    active: true
+  UseLet:
+    active: false
+  UseOrEmpty:
+    active: true
+  UseRequire:
+    active: true
+  UseRequireNotNull:
+    active: true
+  UseSumOfInsteadOfFlatMapSize:
+    active: false
+  UselessCallOnNotNull:
+    active: true
+
 style:
   active: true
   AbstractClassCanBeConcreteClass:
     active: true
   AbstractClassCanBeInterface:
     active: true
-  AlsoCouldBeApply:
+  AvoidDollarLiteralInterpolation:
     active: false
   BracesOnIfStatements:
     active: false
@@ -550,6 +608,8 @@ style:
     active: false
     includeElvis: true
   ClassOrdering:
+    active: false
+  CollapseAnnotationUseSiteTargets:
     active: false
   CollapsibleIfStatements:
     active: false
@@ -636,6 +696,9 @@ style:
   ForbiddenOptIn:
     active: false
     markerClasses: []
+  ForbiddenSuperclass:
+    active: false
+    parentClasses: []
   ForbiddenSuppress:
     active: false
     rules: []
@@ -687,12 +750,6 @@ style:
     active: true
   MultilineLambdaItParameter:
     active: false
-  MultilineRawStringIndentation:
-    active: false
-    indentSize: 4
-    trimmingMethods:
-      - 'trimIndent'
-      - 'trimMargin'
   NestedClassesVisibility:
     active: true
   NewLineAtEndOfFile:
@@ -703,6 +760,8 @@ style:
     active: false
   ObjectLiteralToLambda:
     active: true
+  OneTopLevelClassOrObjectPerFile:
+    active: false
   OptionalAbstractKeyword:
     active: true
   OptionalUnit:
@@ -713,10 +772,19 @@ style:
     active: true
   RedundantConstructorKeyword:
     active: false
+  RedundantExplicitOperatorCall:
+    active: false
+    operators:
+      - 'not'
+      - 'unaryPlus'
+      - 'unaryMinus'
+      - 'plus'
+      - 'minus'
+      - 'times'
+      - 'div'
+      - 'rem'
   RedundantExplicitType:
     active: false
-  RedundantHigherOrderMapUsage:
-    active: true
   RedundantVisibilityModifier:
     active: false
   ReturnCount:
@@ -743,38 +811,27 @@ style:
     excludeGuardClauses: false
   TrailingWhitespace:
     active: false
-  TrimMultilineRawString:
-    active: false
-    trimmingMethods:
-      - 'trimIndent'
-      - 'trimMargin'
   UnderscoresInNumericLiterals:
     active: false
     acceptableLength: 4
     allowNonStandardGrouping: false
-  UnnecessaryAny:
-    active: false
-  UnnecessaryApply:
-    active: true
   UnnecessaryBackticks:
     active: false
   UnnecessaryBracesAroundTrailingLambda:
     active: false
-  UnnecessaryFilter:
-    active: true
+  UnnecessaryChainedSafeCall:
+    active: false
+  UnnecessaryCompanionObjectAccess:
+    active: false
   UnnecessaryFullyQualifiedName:
     active: true
   UnnecessaryInheritance:
     active: true
   UnnecessaryInnerClass:
     active: false
-  UnnecessaryLet:
-    active: false
   UnnecessaryParentheses:
     active: false
     allowForUnclearPrecedence: false
-  UnnecessaryReversed:
-    active: false
   UnusedImport:
     active: false
     additionalOperatorSet: []
@@ -797,38 +854,14 @@ style:
     active: true
     aliases: ['UNUSED_VARIABLE', 'unused']
     allowedNames: 'ignored|_'
-  UseAnyOrNoneInsteadOfFind:
-    active: true
   UseArrayLiteralsInAnnotations:
-    active: true
-  UseCheckNotNull:
-    active: true
-  UseCheckOrError:
     active: true
   UseDataClass:
     active: false
     allowVars: false
-  UseEmptyCounterpart:
-    active: false
-  UseIfEmptyOrIfBlank:
-    active: false
   UseIfInsteadOfWhen:
     active: false
     ignoreWhenContainingVariableDeclaration: false
-  UseIsNullOrEmpty:
-    active: true
-  UseLet:
-    active: false
-  UseOrEmpty:
-    active: true
-  UseRequire:
-    active: true
-  UseRequireNotNull:
-    active: true
-  UseSumOfInsteadOfFlatMapSize:
-    active: false
-  UselessCallOnNotNull:
-    active: true
   UtilityClassWithPublicConstructor:
     active: true
   VarCouldBeVal:
