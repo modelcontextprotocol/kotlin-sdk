@@ -58,6 +58,7 @@ jobs:
           mode: server
           url: http://localhost:3001/mcp
           suite: active
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -98,6 +99,7 @@ jobs:
           mode: client
           command: conformance-test/build/install/conformance-test/bin/conformance-client
           scenario: ${{ matrix.scenario }}
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -129,6 +131,7 @@ jobs:
           mode: client
           command: conformance-test/build/install/conformance-test/bin/conformance-client
           suite: auth
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -177,7 +180,7 @@ jobs:
         scenario:
           - auth/client-credentials-jwt
           - auth/client-credentials-basic
-          - auth/cross-app-access-complete-flow
+          - auth/enterprise-managed-authorization
 
     steps:
       - uses: actions/checkout@v7
