@@ -9,8 +9,8 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1; pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." || exit 1; pwd)"
 
-CONFORMANCE_VERSION="0.1.16"
-MODERN_CONFORMANCE_VERSION="0.2.0-alpha.12"
+CONFORMANCE_VERSION="0.2.0"
+SPEC_VERSION="2025-11-25"
 MODERN_SPEC_VERSION="2026-07-28"
 PORT="${MCP_PORT:-3001}"
 SERVER_URL="http://localhost:${PORT}/mcp"
@@ -94,6 +94,7 @@ run_server_suite() {
     local rc=0
     npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" server \
         --url "$SERVER_URL" \
+        --spec-version "$SPEC_VERSION" \
         --output-dir "$output_dir" \
         --expected-failures "$SCRIPT_DIR/conformance-baseline.yml" \
         "$@" || rc=$?
@@ -114,6 +115,7 @@ run_client_suite() {
         npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" client \
             --command "$CLIENT_DIST" \
             --scenario "$scenario" \
+            --spec-version "$SPEC_VERSION" \
             --output-dir "$output_dir" \
             --expected-failures "$SCRIPT_DIR/conformance-baseline.yml" \
             "$@" || rc=$?
@@ -132,11 +134,12 @@ run_client_auth_suite() {
     npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" client \
         --command "$CLIENT_DIST" \
         --suite auth \
+        --spec-version "$SPEC_VERSION" \
         --output-dir "$output_dir" \
         --expected-failures "$SCRIPT_DIR/conformance-baseline.yml" \
         "$@" || rc=$?
 
-    local extra_scenarios=("auth/client-credentials-jwt" "auth/client-credentials-basic" "auth/cross-app-access-complete-flow")
+    local extra_scenarios=("auth/client-credentials-jwt" "auth/client-credentials-basic" "auth/enterprise-managed-authorization")
     for scenario in "${extra_scenarios[@]}"; do
         npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" client \
             --command "$CLIENT_DIST" \
@@ -157,7 +160,7 @@ run_server_modern_suite() {
     echo "=========================================="
     start_server || return 1
     local rc=0
-    npx "@modelcontextprotocol/conformance@$MODERN_CONFORMANCE_VERSION" server \
+    npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" server \
         --url "$MODERN_SERVER_URL" \
         --suite all \
         --spec-version "$MODERN_SPEC_VERSION" \
@@ -176,7 +179,7 @@ run_client_modern_suite() {
     echo "  Running CLIENT conformance tests ($MODERN_SPEC_VERSION)"
     echo "=========================================="
     local rc=0
-    npx "@modelcontextprotocol/conformance@$MODERN_CONFORMANCE_VERSION" client \
+    npx "@modelcontextprotocol/conformance@$CONFORMANCE_VERSION" client \
         --command "$CLIENT_DIST" \
         --suite all \
         --spec-version "$MODERN_SPEC_VERSION" \

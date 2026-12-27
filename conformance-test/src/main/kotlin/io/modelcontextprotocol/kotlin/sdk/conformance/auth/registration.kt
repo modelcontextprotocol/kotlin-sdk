@@ -38,5 +38,5 @@ fun registerAuthScenarios() {
     }
     scenarioHandlers["auth/client-credentials-jwt"] = ::runClientCredentialsJwt
     scenarioHandlers["auth/client-credentials-basic"] = ::runClientCredentialsBasic
-    scenarioHandlers["auth/cross-app-access-complete-flow"] = ::runCrossAppAccess
+    scenarioHandlers["auth/enterprise-managed-authorization"] = ::runCrossAppAccess
 }

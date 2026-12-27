@@ -2,8 +2,8 @@
 
 Conformance tests for the Kotlin MCP SDK. Uses the external
 [`@modelcontextprotocol/conformance`](https://www.npmjs.com/package/@modelcontextprotocol/conformance)
-runner to validate compliance with the MCP specification. The handshake-era suites are pinned to **0.1.16**;
-the 2026-07-28 suites to **0.2.0-alpha.12**.
+runner to validate compliance with the MCP specification. The runner is pinned to **0.2.0**;
+`server`, `client` and the auth suite run at protocol version 2025-11-25, the extension auth scenarios at the latest one.
 
 ## Prerequisites
 
@@ -41,8 +41,7 @@ Any `[extra-args]` are forwarded to the conformance runner (e.g. `--verbose`).
 
 1. **Builds** the module via `./gradlew :conformance-test:installDist`
 2. For `server` and `server-modern` — starts the conformance server on `localhost:3001`, polls until ready
-3. Invokes `npx @modelcontextprotocol/conformance@0.1.16` (`@0.2.0-alpha.12` for `server-modern` and `client-modern`)
-   with the appropriate arguments
+3. Invokes `npx @modelcontextprotocol/conformance@0.2.0` with the appropriate arguments
 4. Saves results to `conformance-test/results/<command>/`
 5. Cleans up the server process on exit
 6. Exits non-zero if any suite fails
