@@ -642,6 +642,29 @@ class StreamableHttpServerTransportTest {
         replay(0) shouldContain "notifications/probe"
     }
 
+    @Test
+    fun `Last-Event-ID replays a stream of another transport when there are no sessions`() = testApplication {
+        val store = InMemoryEventStore()
+        val cursor = store.storeEvent("stream", JSONRPCNotification(method = "notifications/first"))
+        store.storeEvent("stream", JSONRPCNotification(method = "notifications/probe"))
+        application {
+            installMcpContentNegotiation()
+            install(SSE)
+            routing {
+                sse(path) {
+                    StreamableHttpServerTransport(StreamableHttpServerTransport.Configuration(eventStore = store))
+                        .apply { setSessionIdGenerator(null) }
+                        .handleRequest(this, call)
+                }
+            }
+        }
+
+        client.prepareGet(path) {
+            standaloneStreamHeaders(sessionId = "ignored")
+            header(HttpHeaders.LastEventID, cursor)
+        }.execute { it.bodyAsText() } shouldContain "notifications/probe"
+    }
+
     /** Serves POSTs at [path] through a new transport; SSE mode gets a no-op SSE session. */
     private fun ApplicationTestBuilder.postEndpoint(
         configuration: StreamableHttpServerTransport.Configuration =

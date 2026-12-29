@@ -665,7 +665,8 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         val call: ApplicationCall = session.call
 
         try {
-            val streamId = store.getStreamIdForEventId(lastEventId)?.takeIf { it.startsWith(streamIdPrefix) }
+            val streamId = store.getStreamIdForEventId(lastEventId)
+                ?.takeIf { sessionIdGenerator == null || it.startsWith(streamIdPrefix) }
                 ?: run {
                     call.reject(
                         HttpStatusCode.BadRequest,
