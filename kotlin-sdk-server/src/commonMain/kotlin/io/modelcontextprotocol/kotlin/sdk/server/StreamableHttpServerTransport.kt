@@ -230,9 +230,9 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     /** Set by [close]; later requests are refused. */
     private val closed: AtomicBoolean = AtomicBoolean(false)
 
-    private companion object {
-        const val STANDALONE_SSE_STREAM_ID = "_GET_stream"
-    }
+    /** Starts every stream id this transport gives the event store, so that a replay can refuse other sessions'. */
+    private val streamIdPrefix: String = Uuid.random().toString()
+    private val standaloneStreamId: String = "${streamIdPrefix}_GET_stream"
 
     /**
      * Function that generates a session ID for the transport.
@@ -288,8 +288,8 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             require(message !is JSONRPCResponse && message !is JSONRPCError) {
                 "Cannot send a response on a standalone SSE stream unless resuming a previous client request"
             }
-            val standaloneStream = streamsMapping[STANDALONE_SSE_STREAM_ID] ?: return
-            emitOnStream(STANDALONE_SSE_STREAM_ID, standaloneStream.session, message)
+            val standaloneStream = streamsMapping[standaloneStreamId] ?: return
+            emitOnStream(standaloneStreamId, standaloneStream.session, message)
             return
         }
 
@@ -299,8 +299,8 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         // standalone GET stream before the lookup below, so a notification for an already-retired
         // request is delivered there instead of becoming a spurious error.
         if (configuration.enableJsonResponse && !isTerminated) {
-            val standaloneStream = streamsMapping[STANDALONE_SSE_STREAM_ID]
-            standaloneStream?.let { emitOnStream(STANDALONE_SSE_STREAM_ID, it.session, message) }
+            val standaloneStream = streamsMapping[standaloneStreamId]
+            standaloneStream?.let { emitOnStream(standaloneStreamId, it.session, message) }
             return
         }
 
@@ -505,7 +505,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 call.request.header(MCP_PROTOCOL_VERSION_HEADER) ?: DEFAULT_NEGOTIATED_PROTOCOL_VERSION
             }
 
-            val streamId = Uuid.random().toString()
+            val streamId = "$streamIdPrefix-${Uuid.random()}"
             if (!configuration.enableJsonResponse) {
                 call.appendSseHeaders()
                 flushSse(session) // flush headers immediately
@@ -614,7 +614,7 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         streamMutex.withLock {
             if (closed.load()) return
             // Release the stream this one replaces; its own handler then returns and closes it.
-            streamsMapping.put(STANDALONE_SSE_STREAM_ID, newContext)?.released?.complete(Unit)
+            streamsMapping.put(standaloneStreamId, newContext)?.released?.complete(Unit)
         }
         val clientProtocolVersion =
             call.request.header(MCP_PROTOCOL_VERSION_HEADER) ?: DEFAULT_NEGOTIATED_PROTOCOL_VERSION
@@ -622,12 +622,12 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             // Only after registration: the client may open the next stream as soon as it sees the first event.
             // SSE headers (Content-Type, Cache-Control, Connection) are already set by the framework's SSE handler
             flushSse(sseSession)
-            maybeSendPrimingEvent(STANDALONE_SSE_STREAM_ID, sseSession, clientProtocolVersion)
+            maybeSendPrimingEvent(standaloneStreamId, sseSession, clientProtocolVersion)
             // Keep the stream open until the client leaves, a newer GET replaces it, or the transport closes.
             newContext.released.await()
         } finally {
             // Atomic compare-and-remove — only evict our own entry, not a replacement's.
-            streamsMapping.remove(STANDALONE_SSE_STREAM_ID, newContext)
+            streamsMapping.remove(standaloneStreamId, newContext)
         }
     }
 
@@ -665,42 +665,30 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         val call: ApplicationCall = session.call
 
         try {
-            var lookupSupported = true
-            val lookupStreamId = try {
-                store.getStreamIdForEventId(lastEventId)
-            } catch (_: NotImplementedError) {
-                lookupSupported = false
-                null
-            } catch (_: UnsupportedOperationException) {
-                lookupSupported = false
-                null
-            }
-
-            if (lookupSupported) {
-                val streamId = lookupStreamId
-                    ?: run {
-                        call.reject(
-                            HttpStatusCode.BadRequest,
-                            RPCError.ErrorCode.CONNECTION_CLOSED,
-                            "Invalid event ID format",
-                        )
-                        return
-                    }
-
-                if (streamId in streamsMapping) {
+            val streamId = store.getStreamIdForEventId(lastEventId)
+                ?.takeIf { sessionIdGenerator == null || it.startsWith(streamIdPrefix) }
+                ?: run {
                     call.reject(
-                        HttpStatusCode.Conflict,
+                        HttpStatusCode.BadRequest,
                         RPCError.ErrorCode.CONNECTION_CLOSED,
-                        "Conflict: Stream already has an active connection",
+                        "Invalid event ID format",
                     )
                     return
                 }
+
+            if (streamId in streamsMapping) {
+                call.reject(
+                    HttpStatusCode.Conflict,
+                    RPCError.ErrorCode.CONNECTION_CLOSED,
+                    "Conflict: Stream already has an active connection",
+                )
+                return
             }
 
             // SSE headers are already set by the framework's SSE handler.
             flushSse(session)
 
-            val streamId = store.replayEventsAfter(lastEventId) { eventId, message ->
+            store.replayEventsAfter(lastEventId) { eventId, message ->
                 try {
                     session.send(
                         event = "message",
