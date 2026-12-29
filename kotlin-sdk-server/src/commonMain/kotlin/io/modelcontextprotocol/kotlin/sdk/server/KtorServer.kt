@@ -348,8 +348,8 @@ private fun Application.mcpStatelessStreamableHttp(
  * over _stateless_ [Streamable HTTP Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#streamable-http)
  *
  * Sets up an HTTP POST endpoint at [path]. GET and DELETE requests return 405 Method Not Allowed.
- * Every request/response pair is returned as JSON, so this endpoint opens no SSE stream and
- * offers no resumability. Use [mcpStreamableHttp] when either is required.
+ * Requests are answered with JSON, except those that need an SSE stream, such as `subscriptions/listen`.
+ * There are no sessions and no resumability. Use [mcpStreamableHttp] when either is required.
  *
  * Automatically installs [ContentNegotiation][io.ktor.server.plugins.contentnegotiation.ContentNegotiation]
  * with [McpJson][io.modelcontextprotocol.kotlin.sdk.types.McpJson].
@@ -362,7 +362,8 @@ private fun Application.mcpStatelessStreamableHttp(
  *      (scheme and port are ignored). Requests without an `Origin` header are allowed.
  *      If `null`, origin validation is disabled.
  * @param block factory block with access to the [RoutingContext] (for reading request headers)
- *          that creates and returns the [Server] to handle the connection.
+ *          that returns the [Server] to handle the request. Return the same instance every time
+ *          for its changes to reach `subscriptions/listen` streams.
  */
 @KtorDsl
 public fun Application.mcpStatelessStreamableHttp(

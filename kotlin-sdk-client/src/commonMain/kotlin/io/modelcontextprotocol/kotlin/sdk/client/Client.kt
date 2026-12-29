@@ -139,7 +139,7 @@ private val logger = KotlinLogging.logger {}
  * @param handlerCoroutineContext Coroutine context for inbound handlers. See [ProtocolOptions.handlerCoroutineContext].
  * @property versionNegotiation How [Client.connect] settles which protocol lifecycle to speak.
  *   Defaults to the `initialize` handshake, the only lifecycle offering sampling, elicitation,
- *   roots, `ping`, `logging/setLevel` and resource subscriptions. Set [VersionNegotiationMode.Auto]
+ *   roots, `ping`, `logging/setLevel` and `resources/subscribe`. Set [VersionNegotiationMode.Auto]
  *   to probe `server/discover` and adopt the request-scoped lifecycle where the server offers it.
  * @property logLevel Minimum severity of `notifications/message` a server may emit while serving
  *   this client's requests, on the request-scoped lifecycle only, where a server emits nothing for
@@ -993,6 +993,8 @@ public open class Client(private val clientInfo: Implementation, options: Client
     /**
      * Opens a `subscriptions/listen` stream for [filter] and runs [block] once the server has
      * acknowledged it. Returning from [block] closes the stream.
+     *
+     * Available only on the request-scoped lifecycle, see [ClientOptions.versionNegotiation].
      *
      * ```kotlin
      * client.listen(SubscriptionFilter(toolsListChanged = true)) {
