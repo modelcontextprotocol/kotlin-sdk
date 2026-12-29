@@ -43,7 +43,8 @@ internal class ClientSubscription : Subscription {
     @Volatile
     var stream: Job? = null
     val acknowledged = CompletableDeferred<SubscriptionFilter>()
-    private val buffer = Channel<ServerNotification>(Channel.UNLIMITED)
+    private val buffer: Channel<ServerNotification> =
+        Channel(Channel.UNLIMITED, onUndeliveredElement = { buffer.trySend(it) })
     private val waiting = atomic(persistentSetOf<ServerNotification>())
 
     override val id: RequestId get() = checkNotNull(requestId)
