@@ -664,65 +664,41 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     private suspend fun replayEvents(store: EventStore, lastEventId: String, session: ServerSSESession) {
         val call: ApplicationCall = session.call
 
-        suspend fun rejectEventId() = call.reject(
-            HttpStatusCode.BadRequest,
-            RPCError.ErrorCode.CONNECTION_CLOSED,
-            "Invalid event ID format",
-        )
-
-        suspend fun sendEvent(eventId: String, message: JSONRPCMessage) {
-            try {
-                session.send(event = "message", id = eventId, data = McpJson.encodeToString(message))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _onError(IllegalStateException("Failed to replay event: ${e.message}", e))
-            }
-        }
-
         try {
-            var lookupSupported = true
-            val lookupStreamId = try {
-                store.getStreamIdForEventId(lastEventId)
-            } catch (_: NotImplementedError) {
-                lookupSupported = false
-                null
-            } catch (_: UnsupportedOperationException) {
-                lookupSupported = false
-                null
-            }
-
-            if (lookupSupported) {
-                if (lookupStreamId?.startsWith(streamIdPrefix) != true) {
-                    rejectEventId()
-                    return
-                }
-
-                if (lookupStreamId in streamsMapping) {
+            val streamId = store.getStreamIdForEventId(lastEventId)?.takeIf { it.startsWith(streamIdPrefix) }
+                ?: run {
                     call.reject(
-                        HttpStatusCode.Conflict,
+                        HttpStatusCode.BadRequest,
                         RPCError.ErrorCode.CONNECTION_CLOSED,
-                        "Conflict: Stream already has an active connection",
+                        "Invalid event ID format",
                     )
                     return
                 }
+
+            if (streamId in streamsMapping) {
+                call.reject(
+                    HttpStatusCode.Conflict,
+                    RPCError.ErrorCode.CONNECTION_CLOSED,
+                    "Conflict: Stream already has an active connection",
+                )
+                return
             }
 
-            val streamId = if (lookupSupported) {
-                // SSE headers are already set by the framework's SSE handler.
-                flushSse(session)
-                store.replayEventsAfter(lastEventId, ::sendEvent)
-            } else {
-                // Only the replay names the stream here, so its events wait until the stream proves to be this session's.
-                val events = mutableListOf<Pair<String, JSONRPCMessage>>()
-                val streamId = store.replayEventsAfter(lastEventId) { eventId, message -> events += eventId to message }
-                if (!streamId.startsWith(streamIdPrefix)) {
-                    rejectEventId()
-                    return
+            // SSE headers are already set by the framework's SSE handler.
+            flushSse(session)
+
+            store.replayEventsAfter(lastEventId) { eventId, message ->
+                try {
+                    session.send(
+                        event = "message",
+                        id = eventId,
+                        data = McpJson.encodeToString(message),
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _onError(IllegalStateException("Failed to replay event: ${e.message}", e))
                 }
-                flushSse(session)
-                events.forEach { (eventId, message) -> sendEvent(eventId, message) }
-                streamId
             }
 
             streamsMapping[streamId] = SessionContext(session, call)

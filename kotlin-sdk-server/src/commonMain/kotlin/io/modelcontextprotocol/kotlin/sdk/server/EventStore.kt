@@ -27,7 +27,7 @@ public interface EventStore {
 
     /**
      * Returns the stream ID associated with [eventId], or null if the event is unknown.
-     * Default implementation is a no-op which disables extra validation during replay.
+     * Called before each replay, which goes only to the session that owns the stream.
      */
     public suspend fun getStreamIdForEventId(eventId: String): String?
 }

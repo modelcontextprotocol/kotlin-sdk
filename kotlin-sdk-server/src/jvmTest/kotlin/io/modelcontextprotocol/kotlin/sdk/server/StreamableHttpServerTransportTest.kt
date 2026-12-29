@@ -73,7 +73,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -595,10 +594,9 @@ class StreamableHttpServerTransportTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `Last-Event-ID replays a stream only to the session it belongs to`(lookup: Boolean) = testApplication {
-        val store = InMemoryEventStore(lookup)
+    @Test
+    fun `Last-Event-ID replays a stream only to the session it belongs to`() = testApplication {
+        val store = InMemoryEventStore()
         val transports = List(2) {
             StreamableHttpServerTransport(
                 StreamableHttpServerTransport.Configuration(enableJsonResponse = true, eventStore = store),
@@ -726,7 +724,7 @@ class StreamableHttpServerTransportTest {
 }
 
 /** Keeps events in memory; an event id is its stream id and a sequence number. */
-private class InMemoryEventStore(private val lookup: Boolean) : EventStore {
+private class InMemoryEventStore : EventStore {
     private val events = CopyOnWriteArrayList<Pair<String, JSONRPCMessage>>()
     private val sequence = AtomicInteger()
 
@@ -737,17 +735,15 @@ private class InMemoryEventStore(private val lookup: Boolean) : EventStore {
         lastEventId: String,
         sender: suspend (eventId: String, message: JSONRPCMessage) -> Unit,
     ): String {
-        val streamId = lastEventId.substringBeforeLast('#')
+        val streamId = checkNotNull(getStreamIdForEventId(lastEventId))
         events.dropWhile { it.first != lastEventId }.drop(1)
-            .filter { it.first.substringBeforeLast('#') == streamId }
+            .filter { getStreamIdForEventId(it.first) == streamId }
             .forEach { (eventId, message) -> sender(eventId, message) }
         return streamId
     }
 
-    override suspend fun getStreamIdForEventId(eventId: String): String? {
-        if (!lookup) throw UnsupportedOperationException()
-        return eventId.substringBeforeLast('#', "").ifEmpty { null }
-    }
+    override suspend fun getStreamIdForEventId(eventId: String): String? =
+        eventId.substringBeforeLast('#', "").ifEmpty { null }
 }
 
 /** An SSE session whose client stopped reading: closing it waits on a stuck send and never finishes. */
