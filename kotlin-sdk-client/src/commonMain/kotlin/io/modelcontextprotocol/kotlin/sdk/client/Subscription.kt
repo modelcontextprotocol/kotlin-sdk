@@ -14,7 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transform
 import kotlin.concurrent.Volatile
 
 private const val MAX_UNCONSUMED_NOTIFICATIONS = 1024
@@ -43,16 +45,17 @@ internal class ClientSubscription : Subscription {
     @Volatile
     var stream: Job? = null
     val acknowledged = CompletableDeferred<SubscriptionFilter>()
-    private val buffer: Channel<ServerNotification> =
-        Channel(Channel.UNLIMITED, onUndeliveredElement = { buffer.trySend(it) })
     private val waiting = atomic(persistentSetOf<ServerNotification>())
+    private val wakeup = Channel<Unit>(Channel.CONFLATED)
 
     override val id: RequestId get() = checkNotNull(requestId)
 
     override lateinit var honored: SubscriptionFilter
 
-    override val notifications: Flow<ServerNotification> =
-        buffer.receiveAsFlow().onEach { notification -> waiting.update { it.removing(notification) } }
+    override val notifications: Flow<ServerNotification> = wakeup.receiveAsFlow()
+        .onStart { emit(Unit) }
+        .transform { while (true) emit(waiting.value.firstOrNull() ?: break) }
+        .onEach { notification -> waiting.update { it.removing(notification) } }
 
     fun deliver(notification: ServerNotification) {
         val waitingBefore = waiting.getAndUpdate {
@@ -60,7 +63,7 @@ internal class ClientSubscription : Subscription {
         }
         if (notification in waitingBefore) return
         if (waitingBefore.size < MAX_UNCONSUMED_NOTIFICATIONS) {
-            buffer.trySend(notification)
+            wakeup.trySend(Unit)
         } else {
             end(
                 McpException(
@@ -78,7 +81,7 @@ internal class ClientSubscription : Subscription {
                 message = "The server ended subscriptions/listen before acknowledging it",
             ),
         )
-        buffer.close(cause)
+        wakeup.close(cause)
         stream?.cancel()
     }
 }
