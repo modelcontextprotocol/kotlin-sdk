@@ -100,16 +100,16 @@ class StreamableHttpClientTransportTest {
     }
 
     @Test
-    fun `should lift the request timeout for requests only`() = runTest {
+    fun `should lift the request timeout for listen requests only`() = runTest {
         val transport = createTransport()
 
         transport.start()
         transport.send(request)
-        transport.send(JSONRPCNotification(method = "test"))
+        transport.send(JSONRPCRequest(id = "listen-1", method = "subscriptions/listen"))
         transport.close()
 
         requests.map { it.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis } shouldBe
-            listOf(HttpTimeoutConfig.INFINITE_TIMEOUT_MS, null)
+            listOf(null, HttpTimeoutConfig.INFINITE_TIMEOUT_MS)
     }
 
     @Test

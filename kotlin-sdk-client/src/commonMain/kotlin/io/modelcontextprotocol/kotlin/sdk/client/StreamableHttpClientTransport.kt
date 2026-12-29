@@ -216,8 +216,9 @@ public class StreamableHttpClientTransport(
             setBody(jsonBody)
             if (message is JSONRPCRequest && HttpTimeoutCapability in client.engine.supportedCapabilities) {
                 timeout {
-                    requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                    // requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                     if (message.method == Method.Defined.SubscriptionsListen.value) {
+                        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                         socketTimeoutMillis = LISTEN_IDLE_TIMEOUT.inWholeMilliseconds
                     }
                 }
