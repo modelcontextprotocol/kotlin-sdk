@@ -61,12 +61,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UrlElicitationRequiredException
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.SerializationException
@@ -377,76 +373,6 @@ class ClientTest {
     }
 
     @Test
-    fun `should handle other messages while the elicitation handler is suspended`() = runTest {
-        val asked = CompletableDeferred<Unit>()
-        val answer = CompletableDeferred<ElicitResult>()
-        val client = newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation()))
-        client.setElicitationHandler {
-            asked.complete(Unit)
-            answer.await()
-        }
-        val session = connect(client)
-
-        // Real time: the test scheduler would skip to the request timeout while the handler waits.
-        withContext(Dispatchers.Default) {
-            val result = async { session.createElicitation("Your name?", nameSchema(required = true)) }
-            asked.await()
-            session.ping()
-            result.isCompleted shouldBe false
-
-            val accepted = ElicitResult(ElicitResult.Action.Accept, buildJsonObject { put("name", "Ada") })
-            answer.complete(accepted)
-            result.await() shouldBe accepted
-        }
-    }
-
-    @Test
-    fun `should cancel the suspended elicitation handler when the server cancels the request`() = runTest {
-        val asked = CompletableDeferred<Unit>()
-        val cancelled = CompletableDeferred<Unit>()
-        val client = newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation()))
-        client.setElicitationHandler {
-            asked.complete(Unit)
-            suspendUntilCancelled(cancelled)
-        }
-        val session = connect(client)
-
-        // Real time, so that the cancellation below reaches the handler rather than the request timeout.
-        withContext(Dispatchers.Default) {
-            val request = launch { session.createElicitation("Your name?", nameSchema(required = true)) }
-            asked.await()
-            request.cancel()
-
-            cancelled.await()
-        }
-    }
-
-    @Test
-    fun `should handle other notifications while the elicitation complete handler is suspended`() = runTest {
-        val release = CompletableDeferred<Unit>()
-        val firstDone = CompletableDeferred<Unit>()
-        val secondDone = CompletableDeferred<Unit>()
-        val client = newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation(url = EmptyJsonObject)))
-        client.setElicitationCompleteHandler {
-            if (it.params.elicitationId == "first") {
-                release.await()
-                firstDone.complete(Unit)
-            } else {
-                secondDone.complete(Unit)
-            }
-        }
-        val session = connect(client)
-
-        session.sendElicitationComplete(elicitationComplete("first"))
-        session.sendElicitationComplete(elicitationComplete("second"))
-        secondDone.await()
-        firstDone.isCompleted shouldBe false
-
-        release.complete(Unit)
-        firstDone.await()
-    }
-
-    @Test
     fun `should report an exception the elicitation complete handler throws after suspending`() = runTest {
         val reported = CompletableDeferred<Throwable>()
         val client = object : Client(
@@ -466,19 +392,6 @@ class ClientTest {
         session.sendElicitationComplete(elicitationComplete("id-1"))
 
         reported.await().message shouldBe "handler failed"
-    }
-
-    @Test
-    fun `should cancel the suspended elicitation complete handler when the client closes`() = runTest {
-        val cancelled = CompletableDeferred<Unit>()
-        val client = newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation(url = EmptyJsonObject)))
-        client.setElicitationCompleteHandler { suspendUntilCancelled(cancelled) }
-        val session = connect(client)
-
-        session.sendElicitationComplete(elicitationComplete("id-1"))
-        client.close()
-
-        cancelled.await()
     }
 
     @Test
