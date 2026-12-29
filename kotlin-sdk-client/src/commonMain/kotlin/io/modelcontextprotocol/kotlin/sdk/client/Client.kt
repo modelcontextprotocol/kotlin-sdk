@@ -1106,9 +1106,9 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * [ElicitResult.content] are automatically populated with default values defined in the
      * elicitation schema. URL-mode responses carry no content.
      *
-     * The handler should suspend, not block, while the user responds, so that other messages are handled meanwhile.
-     * It is cancelled when the server cancels the request, for example because the request timed out, or
-     * when the connection closes, so always re-throw [kotlin.coroutines.cancellation.CancellationException].
+     * The handler should suspend, not block, while the user responds. Other messages are handled meanwhile,
+     * including further elicitation requests, so calls can overlap. It is cancelled when the server cancels the
+     * request, for example on a timeout, or when the connection closes, so always re-throw [CancellationException].
      *
      * @param handler The elicitation handler.
      * @throws IllegalStateException if the client does not support elicitation.
@@ -1137,7 +1137,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
      *
      * The handler may suspend. Other messages are handled meanwhile, including further completion
      * notifications, so calls can overlap. An exception it throws is reported to [onError]. It is cancelled
-     * when the connection closes, so always re-throw [kotlin.coroutines.cancellation.CancellationException].
+     * when the connection closes, so always re-throw [CancellationException].
      *
      * @param handler Invoked with each completion notification.
      * @throws IllegalStateException if the client does not support url-mode elicitation.
