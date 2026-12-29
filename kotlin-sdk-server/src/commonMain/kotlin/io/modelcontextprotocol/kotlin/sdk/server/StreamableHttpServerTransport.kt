@@ -664,6 +664,22 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     private suspend fun replayEvents(store: EventStore, lastEventId: String, session: ServerSSESession) {
         val call: ApplicationCall = session.call
 
+        suspend fun rejectEventId() = call.reject(
+            HttpStatusCode.BadRequest,
+            RPCError.ErrorCode.CONNECTION_CLOSED,
+            "Invalid event ID format",
+        )
+
+        suspend fun sendEvent(eventId: String, message: JSONRPCMessage) {
+            try {
+                session.send(event = "message", id = eventId, data = McpJson.encodeToString(message))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _onError(IllegalStateException("Failed to replay event: ${e.message}", e))
+            }
+        }
+
         try {
             var lookupSupported = true
             val lookupStreamId = try {
@@ -677,17 +693,12 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             }
 
             if (lookupSupported) {
-                val streamId = lookupStreamId
-                    ?: run {
-                        call.reject(
-                            HttpStatusCode.BadRequest,
-                            RPCError.ErrorCode.CONNECTION_CLOSED,
-                            "Invalid event ID format",
-                        )
-                        return
-                    }
+                if (lookupStreamId?.startsWith(streamIdPrefix) != true) {
+                    rejectEventId()
+                    return
+                }
 
-                if (streamId in streamsMapping) {
+                if (lookupStreamId in streamsMapping) {
                     call.reject(
                         HttpStatusCode.Conflict,
                         RPCError.ErrorCode.CONNECTION_CLOSED,
@@ -697,33 +708,21 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 }
             }
 
-            // Last-Event-ID comes from the client, so nothing is sent until the store names a stream of this session.
-            val events = mutableListOf<Pair<String, JSONRPCMessage>>()
-            val streamId = store.replayEventsAfter(lastEventId) { eventId, message -> events += eventId to message }
-            if (!streamId.startsWith(streamIdPrefix)) {
-                call.reject(
-                    HttpStatusCode.BadRequest,
-                    RPCError.ErrorCode.CONNECTION_CLOSED,
-                    "Invalid event ID format",
-                )
-                return
-            }
-
-            // SSE headers are already set by the framework's SSE handler.
-            flushSse(session)
-
-            for ((eventId, message) in events) {
-                try {
-                    session.send(
-                        event = "message",
-                        id = eventId,
-                        data = McpJson.encodeToString(message),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _onError(IllegalStateException("Failed to replay event: ${e.message}", e))
+            val streamId = if (lookupSupported) {
+                // SSE headers are already set by the framework's SSE handler.
+                flushSse(session)
+                store.replayEventsAfter(lastEventId, ::sendEvent)
+            } else {
+                // Only the replay names the stream here, so its events wait until the stream proves to be this session's.
+                val events = mutableListOf<Pair<String, JSONRPCMessage>>()
+                val streamId = store.replayEventsAfter(lastEventId) { eventId, message -> events += eventId to message }
+                if (!streamId.startsWith(streamIdPrefix)) {
+                    rejectEventId()
+                    return
                 }
+                flushSse(session)
+                events.forEach { (eventId, message) -> sendEvent(eventId, message) }
+                streamId
             }
 
             streamsMapping[streamId] = SessionContext(session, call)
