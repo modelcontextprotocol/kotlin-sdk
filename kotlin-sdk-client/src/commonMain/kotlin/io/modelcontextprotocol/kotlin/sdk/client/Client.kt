@@ -1126,13 +1126,6 @@ public open class Client(private val clientInfo: Implementation, options: Client
         }
     }
 
-    /** Sets a non-suspending handler. Retained for binary compatibility. */
-    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
-    public fun setElicitationHandler(handler: (ElicitRequest) -> ElicitResult) {
-        val suspendHandler: suspend (ElicitRequest) -> ElicitResult = { handler(it) }
-        setElicitationHandler(suspendHandler)
-    }
-
     /**
      * Sets the handler invoked when the server reports that a URL-mode elicitation has completed.
      *
@@ -1160,13 +1153,6 @@ public open class Client(private val clientInfo: Implementation, options: Client
         logger.info { "Setting the elicitation-complete handler" }
 
         setSuspendNotificationHandler(Method.Defined.NotificationsElicitationComplete, handler)
-    }
-
-    /** Sets a non-suspending handler. Retained for binary compatibility. */
-    @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
-    public fun setElicitationCompleteHandler(handler: (ElicitationCompleteNotification) -> Unit) {
-        val suspendHandler: suspend (ElicitationCompleteNotification) -> Unit = { handler(it) }
-        setElicitationCompleteHandler(suspendHandler)
     }
 
     // --- Internal Handlers ---
