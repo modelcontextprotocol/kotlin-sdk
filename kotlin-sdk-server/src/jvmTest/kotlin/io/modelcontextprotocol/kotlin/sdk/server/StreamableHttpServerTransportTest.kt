@@ -6,6 +6,8 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
@@ -26,8 +28,11 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.sse.SSE
 import io.ktor.server.sse.ServerSSESession
+import io.ktor.server.sse.sse
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.ktor.sse.ServerSentEvent
@@ -40,6 +45,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
@@ -59,6 +65,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -66,7 +73,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
@@ -585,6 +594,77 @@ class StreamableHttpServerTransportTest {
         }
     }
 
+    @Test
+    fun `Last-Event-ID replays a stream only to the session it belongs to`() = testApplication {
+        val store = InMemoryEventStore()
+        val transports = List(2) {
+            StreamableHttpServerTransport(
+                StreamableHttpServerTransport.Configuration(enableJsonResponse = true, eventStore = store),
+            ).apply { answerRequests() }
+        }
+        val firstStream = CompletableDeferred<ServerSSESession>()
+        application {
+            installMcpContentNegotiation()
+            install(SSE)
+            routing {
+                transports.forEachIndexed { index, transport ->
+                    route("/$index") {
+                        post { transport.handleRequest(null, call) }
+                        sse {
+                            firstStream.complete(this)
+                            transport.handleRequest(this, call)
+                        }
+                    }
+                }
+            }
+        }
+        val sessions = transports.indices.map { client.initialize(endpoint = "/$it").shouldNotBeNull() }
+
+        val cursor = client.prepareGet("/0") { standaloneStreamHeaders(sessions[0]) }.execute { response ->
+            val channel = response.bodyAsChannel()
+            var line = channel.readLine().shouldNotBeNull()
+            while (!line.startsWith("id:")) line = channel.readLine().shouldNotBeNull()
+            transports[0].send(JSONRPCNotification(method = "notifications/probe"))
+            line.removePrefix("id:").trim()
+        }
+        // Ends the stream as a client disconnect does: resuming a stream that is still open is a conflict.
+        firstStream.await().let { stream ->
+            stream.cancel()
+            stream.coroutineContext.job.join()
+        }
+
+        suspend fun replay(index: Int): String = client.prepareGet("/$index") {
+            standaloneStreamHeaders(sessions[index])
+            header(HttpHeaders.LastEventID, cursor)
+        }.execute { it.bodyAsText() }
+
+        replay(1) shouldNotContain "notifications/probe"
+        replay(0) shouldContain "notifications/probe"
+    }
+
+    @Test
+    fun `Last-Event-ID replays a stream of another transport when there are no sessions`() = testApplication {
+        val store = InMemoryEventStore()
+        val cursor = store.storeEvent("stream", JSONRPCNotification(method = "notifications/first"))
+        store.storeEvent("stream", JSONRPCNotification(method = "notifications/probe"))
+        application {
+            installMcpContentNegotiation()
+            install(SSE)
+            routing {
+                sse(path) {
+                    StreamableHttpServerTransport(StreamableHttpServerTransport.Configuration(eventStore = store))
+                        .apply { setSessionIdGenerator(null) }
+                        .handleRequest(this, call)
+                }
+            }
+        }
+
+        client.prepareGet(path) {
+            standaloneStreamHeaders(sessionId = "ignored")
+            header(HttpHeaders.LastEventID, cursor)
+        }.execute { it.bodyAsText() } shouldContain "notifications/probe"
+    }
+
     /** Serves POSTs at [path] through a new transport; SSE mode gets a no-op SSE session. */
     private fun ApplicationTestBuilder.postEndpoint(
         configuration: StreamableHttpServerTransport.Configuration =
@@ -664,6 +744,29 @@ class StreamableHttpServerTransportTest {
 
     private fun toolsList(id: RequestId): JSONRPCRequest =
         JSONRPCRequest(id = id, method = Method.Defined.ToolsList.value)
+}
+
+/** Keeps events in memory; an event id is its stream id and a sequence number. */
+private class InMemoryEventStore : EventStore {
+    private val events = CopyOnWriteArrayList<Pair<String, JSONRPCMessage>>()
+    private val sequence = AtomicInteger()
+
+    override suspend fun storeEvent(streamId: String, message: JSONRPCMessage): String =
+        "$streamId#${sequence.incrementAndGet()}".also { events += it to message }
+
+    override suspend fun replayEventsAfter(
+        lastEventId: String,
+        sender: suspend (eventId: String, message: JSONRPCMessage) -> Unit,
+    ): String {
+        val streamId = checkNotNull(getStreamIdForEventId(lastEventId))
+        events.dropWhile { it.first != lastEventId }.drop(1)
+            .filter { getStreamIdForEventId(it.first) == streamId }
+            .forEach { (eventId, message) -> sender(eventId, message) }
+        return streamId
+    }
+
+    override suspend fun getStreamIdForEventId(eventId: String): String? =
+        eventId.substringBeforeLast('#', "").ifEmpty { null }
 }
 
 /** An SSE session whose client stopped reading: closing it waits on a stuck send and never finishes. */
