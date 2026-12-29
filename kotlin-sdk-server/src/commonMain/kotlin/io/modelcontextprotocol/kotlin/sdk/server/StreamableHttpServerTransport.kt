@@ -110,6 +110,7 @@ private class StreamRequests(val ids: List<RequestId>) {
  * - Session ID is always included in initialization responses
  * - Requests with invalid session IDs are rejected with 404 Not Found
  * - Requests whose first principal does not equal the one that initialized the session are rejected with 404 Not Found
+ *   (leave the token, its scopes and expiry out of `equals`, or the caller loses the session on a token refresh)
  * - Non-initialization requests without a session ID are rejected with 400 Bad Request
  * - State is maintained in-memory (connections, message history)
  *
