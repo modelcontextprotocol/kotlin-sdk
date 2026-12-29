@@ -438,8 +438,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     /**
      * Enables concurrent dispatch of inbound messages on the current connection.
      *
-     * Called by subclasses when the MCP initialization phase completes (the client after the
-     * initialize exchange; the server session on receiving `notifications/initialized`). Until
+     * Called by subclasses when the MCP initialization phase completes (the client right before it
+     * sends `notifications/initialized`; the server session on receiving it). Until
      * then, inbound messages are handled inline in arrival order, except request-scoped requests,
      * which have no initialization phase and are always dispatched concurrently. Reset by [connect].
      */

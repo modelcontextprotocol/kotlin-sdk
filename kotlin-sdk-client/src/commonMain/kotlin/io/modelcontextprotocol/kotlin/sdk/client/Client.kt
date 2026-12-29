@@ -322,10 +322,11 @@ public open class Client(private val clientInfo: Implementation, options: Client
         connectionCachePartition.value = partition
 
         try {
-            if (!negotiateRequestScoped(transport)) {
+            if (negotiateRequestScoped(transport)) {
+                enableConcurrentDispatch()
+            } else {
                 handshake(transport)
             }
-            enableConcurrentDispatch()
         } catch (error: Throwable) {
             if (error !is CancellationException) {
                 logger.error(error) { "Failed to initialize client: ${error.message}" }
@@ -366,6 +367,8 @@ public open class Client(private val clientInfo: Implementation, options: Client
         serverInstructions = result.instructions
         settle(result.protocolVersion, transport)
 
+        // Before the notification is sent: the server may send requests as soon as it arrives.
+        enableConcurrentDispatch()
         notification(InitializedNotification())
     }
 

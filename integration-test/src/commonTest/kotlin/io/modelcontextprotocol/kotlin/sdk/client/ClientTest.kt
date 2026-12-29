@@ -35,6 +35,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeResult
 import io.modelcontextprotocol.kotlin.sdk.types.IntegerSchema
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
@@ -46,6 +47,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.MissingRequiredClientCapabilityData
+import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.Root
@@ -57,6 +59,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.TitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UrlElicitationRequiredException
+import io.modelcontextprotocol.kotlin.sdk.types.toJSON
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -64,6 +67,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
@@ -73,6 +77,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 class ClientTest {
 
@@ -474,6 +479,52 @@ class ClientTest {
         client.close()
 
         cancelled.await()
+    }
+
+    @Test
+    fun `should suspend elicitation handlers for messages sent as soon as the client is initialized`() = runTest {
+        val requestCancelled = CompletableDeferred<Unit>()
+        val completeCancelled = CompletableDeferred<Unit>()
+        val bothModes = ClientCapabilities.Elicitation(form = EmptyJsonObject, url = EmptyJsonObject)
+        val client = newClient(ClientCapabilities(elicitation = bothModes))
+        client.setElicitationHandler { suspendUntilCancelled(requestCancelled) }
+        client.setElicitationCompleteHandler { suspendUntilCancelled(completeCancelled) }
+        val elicitation = ElicitRequest(
+            ElicitRequestFormParams(message = "Your name?", requestedSchema = nameSchema(required = true)),
+        )
+        val ping = PingRequest().toJSON()
+        val pinged = CompletableDeferred<Unit>()
+        val transport = object : AbstractTransport() {
+            override suspend fun start() = Unit
+
+            override suspend fun send(message: JSONRPCMessage, options: TransportSendOptions?) {
+                when {
+                    message is JSONRPCRequest ->
+                        _onMessage(JSONRPCResponse(message.id, initializeResult(HANDSHAKE_PROTOCOL_VERSIONS.first())))
+
+                    message is JSONRPCNotification &&
+                        message.method == Method.Defined.NotificationsInitialized.value -> {
+                        // Delivered before the client's send returns.
+                        _onMessage(elicitationComplete("id-1").toJSON())
+                        _onMessage(elicitation.toJSON())
+                        _onMessage(ping)
+                    }
+
+                    message is JSONRPCResponse && message.id == ping.id -> pinged.complete(Unit)
+                }
+            }
+
+            override suspend fun close() = invokeOnCloseCallback()
+        }
+
+        withTimeout(10.seconds) { client.connect(transport) }
+        pinged.await()
+        requestCancelled.isCompleted shouldBe false
+        completeCancelled.isCompleted shouldBe false
+
+        client.close()
+        requestCancelled.await()
+        completeCancelled.await()
     }
 
     @Test
