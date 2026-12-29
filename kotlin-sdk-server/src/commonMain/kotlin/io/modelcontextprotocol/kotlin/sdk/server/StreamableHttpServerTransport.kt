@@ -610,8 +610,6 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
             }
         }
 
-        // SSE headers (Content-Type, Cache-Control, Connection) are already set by the framework's SSE handler
-        flushSse(sseSession)
         val newContext = SessionContext(sseSession, call)
         streamMutex.withLock {
             if (closed.load()) return
@@ -620,9 +618,12 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         }
         val clientProtocolVersion =
             call.request.header(MCP_PROTOCOL_VERSION_HEADER) ?: DEFAULT_NEGOTIATED_PROTOCOL_VERSION
-        maybeSendPrimingEvent(STANDALONE_SSE_STREAM_ID, sseSession, clientProtocolVersion)
-        // Keep the stream open until the client leaves, a newer GET replaces it, or the transport closes.
         try {
+            // Only after registration: the client may open the next stream as soon as it sees the first event.
+            // SSE headers (Content-Type, Cache-Control, Connection) are already set by the framework's SSE handler
+            flushSse(sseSession)
+            maybeSendPrimingEvent(STANDALONE_SSE_STREAM_ID, sseSession, clientProtocolVersion)
+            // Keep the stream open until the client leaves, a newer GET replaces it, or the transport closes.
             newContext.released.await()
         } finally {
             // Atomic compare-and-remove — only evict our own entry, not a replacement's.

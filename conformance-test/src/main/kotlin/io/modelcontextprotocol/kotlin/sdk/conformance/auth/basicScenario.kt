@@ -10,6 +10,7 @@ import io.ktor.http.Parameters
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.conformance.versionNegotiationForRun
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import java.util.Base64
@@ -44,7 +45,10 @@ internal suspend fun runClientCredentialsBasic(serverUrl: String) {
             val transport = StreamableHttpClientTransport(authedClient, serverUrl)
             val client = Client(
                 clientInfo = Implementation("conformance-client-credentials-basic", "1.0.0"),
-                options = ClientOptions(capabilities = ClientCapabilities()),
+                options = ClientOptions(
+                    capabilities = ClientCapabilities(),
+                    versionNegotiation = versionNegotiationForRun(),
+                ),
             )
             client.connect(transport)
             client.listTools()

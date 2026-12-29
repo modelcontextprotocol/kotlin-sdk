@@ -64,7 +64,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -248,18 +247,12 @@ public class StreamableHttpClientTransport(
                 return
             }
             val error = StreamableHttpError(response.status.value, body)
-            _onError(error)
             throw error
         }
 
         when (response.contentType()?.withoutParameters()) {
             ContentType.Application.Json -> response.bodyAsText().takeIf { it.isNotEmpty() }?.let { json ->
-                runCatching { McpJson.decodeFromString<JSONRPCMessage>(json) }
-                    .onSuccess { _onMessage(it) }
-                    .onFailure {
-                        _onError(it)
-                        throw it
-                    }
+                _onMessage(McpJson.decodeFromString<JSONRPCMessage>(json))
             }
 
             ContentType.Text.EventStream -> {
@@ -287,7 +280,6 @@ public class StreamableHttpClientTransport(
 
                 val ct = response.contentType()?.toString() ?: "<none>"
                 val error = StreamableHttpError(-1, "Unexpected content type: $ct")
-                _onError(error)
                 throw error
             }
         }
@@ -303,7 +295,7 @@ public class StreamableHttpClientTransport(
         if (status == HttpStatusCode.NotFound && sessionId != null) return null
         val error = try {
             McpJson.decodeFromString<JSONRPCMessage>(body) as? JSONRPCError
-        } catch (_: SerializationException) {
+        } catch (_: IllegalArgumentException) {
             null
         }
         return error?.takeIf { it.id == message.id }
@@ -348,7 +340,6 @@ public class StreamableHttpClientTransport(
                 "Failed to terminate session: ${response.status.description}",
             )
             logger.error(error) { "Failed to terminate session" }
-            _onError(error)
             throw error
         }
 
@@ -632,15 +623,9 @@ public class StreamableHttpClientTransport(
                 return
             }
             if (eventName == null || eventName == "message") {
-                runCatching { McpJson.decodeFromString<JSONRPCMessage>(data) }
-                    .onSuccess { msg ->
-                        if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
-                        _onMessage(msg.withReplayId(replayMessageId))
-                    }
-                    .onFailure {
-                        _onError(it)
-                        throw it
-                    }
+                val msg = McpJson.decodeFromString<JSONRPCMessage>(data)
+                if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
+                _onMessage(msg.withReplayId(replayMessageId))
             }
             if (eventName == "error") {
                 _onError(StreamableHttpError(null, data))

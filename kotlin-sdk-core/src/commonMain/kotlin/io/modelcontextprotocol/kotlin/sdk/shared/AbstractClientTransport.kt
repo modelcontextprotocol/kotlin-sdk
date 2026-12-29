@@ -104,17 +104,10 @@ public abstract class AbstractClientTransport : AbstractTransport() {
      *
      * @param expected The expected transport state.
      * An exception will be thrown if the actual state does not match this value.
-     * @param lazyMessage Function that builds the exception message from the actual state when the check fails.
-     * Defaults to a message that compares the expected state against the observed one.
      */
-    protected fun checkState(
-        expected: ClientTransportState,
-        lazyMessage: (ClientTransportState) -> Any = {
-            "Expected transport state $expected, but found $it"
-        },
-    ) {
-        val actualState = state
-        check(actualState == expected) { lazyMessage }
+    protected fun checkState(expected: ClientTransportState) {
+        val actual = state
+        check(actual == expected) { "Expected transport state $expected, but found $actual" }
     }
 
     /**
@@ -164,9 +157,7 @@ public abstract class AbstractClientTransport : AbstractTransport() {
      * This method ensures that the transport is operational before attempting to send the message.
      * If the transport's state does not allow sending operations, an exception is thrown.
      * It delegates the actual transmission to the abstract [performSend] method, which must be
-     * implemented by subclasses to handle the specifics of the transmission mechanism. Errors
-     * during the send operation are handled appropriately, and cancellation exceptions are always
-     * propagated.
+     * implemented by subclasses to handle the specifics of the transmission mechanism.
      *
      * **Important! This method will eventually become `final`.
      * Please don't override it, or consistency guarantees might be lost. Override [performSend] instead.**
@@ -193,7 +184,6 @@ public abstract class AbstractClientTransport : AbstractTransport() {
         } catch (e: CancellationException) {
             throw e // Always propagate cancellation
         } catch (e: Exception) {
-            _onError(e)
             if (e is McpException) {
                 throw e
             } else {

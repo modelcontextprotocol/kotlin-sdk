@@ -10,6 +10,7 @@ import io.ktor.http.Parameters
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.conformance.versionNegotiationForRun
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import kotlinx.serialization.json.jsonArray
@@ -72,7 +73,10 @@ internal suspend fun runCrossAppAccess(serverUrl: String) {
             val transport = StreamableHttpClientTransport(authedClient, serverUrl)
             val mcpClient = Client(
                 clientInfo = Implementation("conformance-cross-app-access", "1.0.0"),
-                options = ClientOptions(capabilities = ClientCapabilities()),
+                options = ClientOptions(
+                    capabilities = ClientCapabilities(),
+                    versionNegotiation = versionNegotiationForRun(),
+                ),
             )
             mcpClient.connect(transport)
             mcpClient.listTools()

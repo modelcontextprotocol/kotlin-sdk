@@ -438,8 +438,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     /**
      * Enables concurrent dispatch of inbound messages on the current connection.
      *
-     * Called by subclasses when the MCP initialization phase completes (the client after the
-     * initialize exchange; the server session on receiving `notifications/initialized`). Until
+     * Called by subclasses when the MCP initialization phase completes (the client right before it
+     * sends `notifications/initialized`; the server session on receiving it). Until
      * then, inbound messages are handled inline in arrival order, except request-scoped requests,
      * which have no initialization phase and are always dispatched concurrently. Reset by [connect].
      */
@@ -673,9 +673,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
         try {
             handler(notification)
-        } catch (e: CancellationException) {
-            throw e
         } catch (cause: Throwable) {
+            if (cause is CancellationException) currentCoroutineContext().ensureActive()
             logger.error(cause) { "Error handling notification: ${notification.method}" }
             onError(cause)
         }
@@ -726,33 +725,43 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         val handlerJob = if (trackCancellation) currentCoroutineContext().job else null
 
         withContext(extra) {
-            try {
-                val result = handler(request, extra)
-                logger.trace { "Request handled successfully: ${request.method} (id: ${request.id})" }
-                if (handlerJob?.isCancelled == true) {
-                    logger.trace { "Suppressing response for request cancelled by peer (id: ${request.id})" }
-                    return@withContext
-                }
-                capturedTransport.send(
-                    JSONRPCResponse(
-                        id = request.id,
-                        result = encodeResultForEra(era, result),
-                    ),
-                )
+            val result = try {
+                encodeResultForEra(era, handler(request, extra))
             } catch (e: CancellationException) {
-                // Intentional exception to the always-rethrow-CE convention, only at this boundary.
+                // Intentional exception to the always-rethrow-CE convention.
                 // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
                 if (handlerJob == null) currentCoroutineContext().ensureActive()
                 if (handlerJob?.isCancelled == true) throw e // genuine peer or close cancel: suppress the response
                 // CE escaped a live handler job (e.g. a leaked inner withTimeout). Answer
                 // INTERNAL_ERROR so the peer does not hang until its own timeout.
                 respondWithError(capturedTransport, request, e, era)
+                return@withContext
             } catch (cause: Throwable) {
                 if (handlerJob?.isCancelled == true) {
                     logger.trace { "Suppressing error response for request cancelled by peer (id: ${request.id})" }
                     return@withContext
                 }
                 respondWithError(capturedTransport, request, cause, era)
+                return@withContext
+            }
+
+            logger.trace { "Request handled successfully: ${request.method} (id: ${request.id})" }
+            if (handlerJob?.isCancelled == true) {
+                logger.trace { "Suppressing response for request cancelled by peer (id: ${request.id})" }
+                return@withContext
+            }
+            try {
+                capturedTransport.send(JSONRPCResponse(id = request.id, result = result))
+            } catch (cause: Throwable) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    sendErrorResponse(capturedTransport, request, cause, era)
+                } catch (fallbackFailure: Throwable) {
+                    currentCoroutineContext().ensureActive()
+                    cause.addSuppressed(fallbackFailure)
+                }
+                logger.error(cause) { "Error sending response for request: ${request.method} (id: ${request.id})" }
+                onError(cause)
             }
         }
     }
@@ -928,16 +937,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     ) {
         logger.error(cause) { "Error handling request: ${request.method} (id: ${request.id})" }
         try {
-            val rpcError = if (cause is McpException) {
-                RPCError(
-                    code = outboundErrorCode(era, cause.code),
-                    message = cause.message.orEmpty(),
-                    data = cause.data,
-                )
-            } else {
-                RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
-            }
-            transport.send(JSONRPCError(id = request.id, error = rpcError))
+            sendErrorResponse(transport, request, cause, era)
         } catch (e: CancellationException) {
             throw e
         } catch (sendError: Throwable) {
@@ -946,6 +946,24 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             }
             onError(sendError)
         }
+    }
+
+    private suspend fun sendErrorResponse(
+        transport: Transport,
+        request: JSONRPCRequest,
+        cause: Throwable,
+        era: ProtocolEra,
+    ) {
+        val rpcError = if (cause is McpException) {
+            RPCError(
+                code = outboundErrorCode(era, cause.code),
+                message = cause.message.orEmpty(),
+                data = cause.data,
+            )
+        } else {
+            RPCError(code = RPCError.ErrorCode.INTERNAL_ERROR, message = cause.message ?: "Internal error")
+        }
+        transport.send(JSONRPCError(id = request.id, error = rpcError))
     }
 
     private fun onProgress(notification: ProgressNotification) {
@@ -1322,6 +1340,25 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      * inbound request cancellation entirely, since that handler is what cancels the running job.
      */
     public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
+        _notificationHandlers.update { current ->
+            current.putting(method.value) {
+                @Suppress("UNCHECKED_CAST")
+                handler(it.fromJSON() as T)
+            }
+        }
+    }
+
+    /**
+     * Registers a suspending notification handler. It runs in the coroutine that dispatches the notification,
+     * so it is cancelled when the connection closes, and a failure is reported to [onError].
+     *
+     * Like [setNotificationHandler], this replaces any previous notification handler for the same method.
+     */
+    @InternalMcpApi
+    protected fun <T : Notification> setSuspendNotificationHandler(
+        method: Method,
+        handler: suspend (notification: T) -> Unit,
+    ) {
         _notificationHandlers.update { current ->
             current.putting(method.value) {
                 @Suppress("UNCHECKED_CAST")

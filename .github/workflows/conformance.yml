@@ -34,7 +34,7 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -53,11 +53,12 @@ jobs:
           done
 
       - name: Run conformance tests
-        uses: modelcontextprotocol/conformance@v0.1.16
+        uses: modelcontextprotocol/conformance@v0.2.0
         with:
           mode: server
           url: http://localhost:3001/mcp
           suite: active
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -85,7 +86,7 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -93,11 +94,12 @@ jobs:
         run: ./gradlew :conformance-test:installDist
 
       - name: Run conformance tests
-        uses: modelcontextprotocol/conformance@v0.1.16
+        uses: modelcontextprotocol/conformance@v0.2.0
         with:
           mode: client
           command: conformance-test/build/install/conformance-test/bin/conformance-client
           scenario: ${{ matrix.scenario }}
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -116,7 +118,7 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -124,11 +126,12 @@ jobs:
         run: ./gradlew :conformance-test:installDist
 
       - name: Run conformance tests
-        uses: modelcontextprotocol/conformance@v0.1.16
+        uses: modelcontextprotocol/conformance@v0.2.0
         with:
           mode: client
           command: conformance-test/build/install/conformance-test/bin/conformance-client
           suite: auth
+          spec-version: '2025-11-25'
           node-version: ${{ env.NODE_VERSION }}
           expected-failures: ./conformance-test/conformance-baseline.yml
 
@@ -159,7 +162,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -177,7 +180,7 @@ jobs:
         scenario:
           - auth/client-credentials-jwt
           - auth/client-credentials-basic
-          - auth/cross-app-access-complete-flow
+          - auth/enterprise-managed-authorization
 
     steps:
       - uses: actions/checkout@v7
@@ -189,7 +192,7 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -197,7 +200,7 @@ jobs:
         run: ./gradlew :conformance-test:installDist
 
       - name: Run conformance tests
-        uses: modelcontextprotocol/conformance@v0.1.16
+        uses: modelcontextprotocol/conformance@v0.2.0
         with:
           mode: client
           command: conformance-test/build/install/conformance-test/bin/conformance-client
