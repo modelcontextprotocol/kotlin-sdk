@@ -35,6 +35,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeResult
 import io.modelcontextprotocol.kotlin.sdk.types.IntegerSchema
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
@@ -46,6 +47,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.MissingRequiredClientCapabilityData
+import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.Root
@@ -57,8 +59,12 @@ import io.modelcontextprotocol.kotlin.sdk.types.TitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UrlElicitationRequiredException
+import io.modelcontextprotocol.kotlin.sdk.types.toJSON
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -67,6 +73,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 class ClientTest {
 
@@ -366,6 +373,74 @@ class ClientTest {
     }
 
     @Test
+    fun `should report an exception the elicitation complete handler throws after suspending`() = runTest {
+        val reported = CompletableDeferred<Throwable>()
+        val client = object : Client(
+            Implementation(name = "test client", version = "1.0"),
+            ClientOptions(ClientCapabilities(elicitation = ClientCapabilities.Elicitation(url = EmptyJsonObject))),
+        ) {
+            override fun onError(error: Throwable) {
+                reported.complete(error)
+            }
+        }
+        client.setElicitationCompleteHandler {
+            yield()
+            error("handler failed")
+        }
+        val session = connect(client)
+
+        session.sendElicitationComplete(elicitationComplete("id-1"))
+
+        reported.await().message shouldBe "handler failed"
+    }
+
+    @Test
+    fun `should suspend elicitation handlers for messages sent as soon as the client is initialized`() = runTest {
+        val requestCancelled = CompletableDeferred<Unit>()
+        val completeCancelled = CompletableDeferred<Unit>()
+        val bothModes = ClientCapabilities.Elicitation(form = EmptyJsonObject, url = EmptyJsonObject)
+        val client = newClient(ClientCapabilities(elicitation = bothModes))
+        client.setElicitationHandler { suspendUntilCancelled(requestCancelled) }
+        client.setElicitationCompleteHandler { suspendUntilCancelled(completeCancelled) }
+        val elicitation = ElicitRequest(
+            ElicitRequestFormParams(message = "Your name?", requestedSchema = nameSchema(required = true)),
+        )
+        val ping = PingRequest().toJSON()
+        val pinged = CompletableDeferred<Unit>()
+        val transport = object : AbstractTransport() {
+            override suspend fun start() = Unit
+
+            override suspend fun send(message: JSONRPCMessage, options: TransportSendOptions?) {
+                when {
+                    message is JSONRPCRequest ->
+                        _onMessage(JSONRPCResponse(message.id, initializeResult(HANDSHAKE_PROTOCOL_VERSIONS.first())))
+
+                    message is JSONRPCNotification &&
+                        message.method == Method.Defined.NotificationsInitialized.value -> {
+                        // Delivered before the client's send returns.
+                        _onMessage(elicitationComplete("id-1").toJSON())
+                        _onMessage(elicitation.toJSON())
+                        _onMessage(ping)
+                    }
+
+                    message is JSONRPCResponse && message.id == ping.id -> pinged.complete(Unit)
+                }
+            }
+
+            override suspend fun close() = invokeOnCloseCallback()
+        }
+
+        withTimeout(10.seconds) { client.connect(transport) }
+        pinged.await()
+        requestCancelled.isCompleted shouldBe false
+        completeCancelled.isCompleted shouldBe false
+
+        client.close()
+        requestCancelled.await()
+        completeCancelled.await()
+    }
+
+    @Test
     fun `should reject elicitation complete when client supports only form mode`() = runTest {
         val session = connect(newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation())))
 
@@ -468,6 +543,12 @@ class ClientTest {
         val client = newClient(ClientCapabilities(elicitation = elicitation))
         client.setElicitationHandler(handler)
         return connect(client)
+    }
+
+    private suspend fun suspendUntilCancelled(cancelled: CompletableDeferred<Unit>): Nothing = try {
+        awaitCancellation()
+    } finally {
+        cancelled.complete(Unit)
     }
 
     private fun elicitationComplete(elicitationId: String) =

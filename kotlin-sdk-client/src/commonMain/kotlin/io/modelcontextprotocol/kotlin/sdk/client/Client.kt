@@ -97,7 +97,6 @@ import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.minus
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentSet
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
@@ -323,10 +322,11 @@ public open class Client(private val clientInfo: Implementation, options: Client
         connectionCachePartition.value = partition
 
         try {
-            if (!negotiateRequestScoped(transport)) {
+            if (negotiateRequestScoped(transport)) {
+                enableConcurrentDispatch()
+            } else {
                 handshake(transport)
             }
-            enableConcurrentDispatch()
         } catch (error: Throwable) {
             if (error !is CancellationException) {
                 logger.error(error) { "Failed to initialize client: ${error.message}" }
@@ -367,6 +367,8 @@ public open class Client(private val clientInfo: Implementation, options: Client
         serverInstructions = result.instructions
         settle(result.protocolVersion, transport)
 
+        // Before the notification is sent: the server may send requests as soon as it arrives.
+        enableConcurrentDispatch()
         notification(InitializedNotification())
     }
 
@@ -1104,10 +1106,14 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * [ElicitResult.content] are automatically populated with default values defined in the
      * elicitation schema. URL-mode responses carry no content.
      *
+     * The handler should suspend, not block, while the user responds. Other messages are handled meanwhile,
+     * including further elicitation requests, so calls can overlap. It is cancelled when the server cancels the
+     * request, for example on a timeout, or when the connection closes, so always re-throw [CancellationException].
+     *
      * @param handler The elicitation handler.
      * @throws IllegalStateException if the client does not support elicitation.
      */
-    public fun setElicitationHandler(handler: (ElicitRequest) -> ElicitResult) {
+    public fun setElicitationHandler(handler: suspend (ElicitRequest) -> ElicitResult) {
         checkNotNull(capabilities.elicitation) {
             logger.error { "Failed to set elicitation handler: Client does not support elicitation" }
             "Client does not support elicitation."
@@ -1129,10 +1135,15 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * pending elicitation, ignoring unknown or already-completed identifiers, and providing a manual way
      * to continue if a notification never arrives.
      *
+     * The handler may suspend. Other messages are handled meanwhile, including further completion
+     * notifications, so calls can overlap. An exception it throws is reported to [onError]. It is cancelled
+     * when the connection closes, so always re-throw [CancellationException].
+     *
      * @param handler Invoked with each completion notification.
      * @throws IllegalStateException if the client does not support url-mode elicitation.
      */
-    public fun setElicitationCompleteHandler(handler: (ElicitationCompleteNotification) -> Unit) {
+    @OptIn(InternalMcpApi::class)
+    public fun setElicitationCompleteHandler(handler: suspend (ElicitationCompleteNotification) -> Unit) {
         check(capabilities.elicitation.supportsUrl) {
             logger.error {
                 "Failed to set elicitation-complete handler: client does not support url-mode elicitation"
@@ -1141,12 +1152,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
         }
         logger.info { "Setting the elicitation-complete handler" }
 
-        setNotificationHandler<ElicitationCompleteNotification>(
-            Method.Defined.NotificationsElicitationComplete,
-        ) { notification ->
-            handler(notification)
-            CompletableDeferred(Unit)
-        }
+        setSuspendNotificationHandler(Method.Defined.NotificationsElicitationComplete, handler)
     }
 
     // --- Internal Handlers ---

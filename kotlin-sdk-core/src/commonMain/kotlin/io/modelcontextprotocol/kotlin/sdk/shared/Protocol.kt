@@ -438,8 +438,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     /**
      * Enables concurrent dispatch of inbound messages on the current connection.
      *
-     * Called by subclasses when the MCP initialization phase completes (the client after the
-     * initialize exchange; the server session on receiving `notifications/initialized`). Until
+     * Called by subclasses when the MCP initialization phase completes (the client right before it
+     * sends `notifications/initialized`; the server session on receiving it). Until
      * then, inbound messages are handled inline in arrival order, except request-scoped requests,
      * which have no initialization phase and are always dispatched concurrently. Reset by [connect].
      */
@@ -673,9 +673,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
         try {
             handler(notification)
-        } catch (e: CancellationException) {
-            throw e
         } catch (cause: Throwable) {
+            if (cause is CancellationException) currentCoroutineContext().ensureActive()
             logger.error(cause) { "Error handling notification: ${notification.method}" }
             onError(cause)
         }
@@ -729,7 +728,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             val result = try {
                 encodeResultForEra(era, handler(request, extra))
             } catch (e: CancellationException) {
-                // Intentional exception to the always-rethrow-CE convention, only at this boundary.
+                // Intentional exception to the always-rethrow-CE convention.
                 // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
                 if (handlerJob == null) currentCoroutineContext().ensureActive()
                 if (handlerJob?.isCancelled == true) throw e // genuine peer or close cancel: suppress the response
@@ -1332,6 +1331,25 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      * inbound request cancellation entirely, since that handler is what cancels the running job.
      */
     public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
+        _notificationHandlers.update { current ->
+            current.putting(method.value) {
+                @Suppress("UNCHECKED_CAST")
+                handler(it.fromJSON() as T)
+            }
+        }
+    }
+
+    /**
+     * Registers a suspending notification handler. It runs in the coroutine that dispatches the notification,
+     * so it is cancelled when the connection closes, and a failure is reported to [onError].
+     *
+     * Like [setNotificationHandler], this replaces any previous notification handler for the same method.
+     */
+    @InternalMcpApi
+    protected fun <T : Notification> setSuspendNotificationHandler(
+        method: Method,
+        handler: suspend (notification: T) -> Unit,
+    ) {
         _notificationHandlers.update { current ->
             current.putting(method.value) {
                 @Suppress("UNCHECKED_CAST")
