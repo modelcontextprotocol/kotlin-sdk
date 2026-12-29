@@ -24,6 +24,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.DiscoverResult
 import io.modelcontextprotocol.kotlin.sdk.types.DoubleSchema
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestFormParams
+import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestURLParams
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitResult
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
@@ -726,22 +727,39 @@ public open class Client(private val clientInfo: Implementation, options: Client
     }
 
     /**
-     * Wraps incoming-request handlers with SEP-1577 client-side enforcement.
-     *
-     * For `sampling/createMessage`: if the incoming request carries `tools` or
-     * `toolChoice` but this client did not advertise [ClientCapabilities.Sampling.tools],
-     * the wrapper throws an [McpException] with JSON-RPC error code `InvalidParams`
-     * before the user-supplied handler runs. Matches the TypeScript SDK wrapper in
-     * `Client.setRequestHandler`.
+     * Rejects undeclared sampling tools and elicitation modes with [RPCError.ErrorCode.INVALID_PARAMS]
+     * before invoking the user-supplied handler.
      */
     override fun <T : Request> wrapRequestHandler(
         method: Method,
         block: suspend (T, RequestHandlerExtra) -> RequestResult?,
-    ): suspend (T, RequestHandlerExtra) -> RequestResult? {
-        if (method != Method.Defined.SamplingCreateMessage) return block
-        return { request, extra ->
-            (request as? CreateMessageRequest)?.let { validateSamplingToolsCapability(it, capabilities) }
+    ): suspend (T, RequestHandlerExtra) -> RequestResult? = when (method) {
+        Method.Defined.SamplingCreateMessage -> { request, extra ->
+            if (request is CreateMessageRequest) validateSamplingToolsCapability(request, capabilities)
             block(request, extra)
+        }
+
+        Method.Defined.ElicitationCreate -> { request, extra ->
+            if (request is ElicitRequest) validateElicitationMode(request)
+            block(request, extra)
+        }
+
+        else -> block
+    }
+
+    private fun validateElicitationMode(request: ElicitRequest) {
+        val elicitation = capabilities.elicitation
+        val supported = when (request.params) {
+            is ElicitRequestURLParams -> elicitation.supportsUrl
+
+            // An empty elicitation capability implies form mode.
+            is ElicitRequestFormParams -> elicitation != null && (elicitation.form != null || elicitation.url == null)
+        }
+        if (!supported) {
+            throw McpException(
+                code = RPCError.ErrorCode.INVALID_PARAMS,
+                message = "Client does not support the requested elicitation mode",
+            )
         }
     }
 
@@ -1093,8 +1111,8 @@ public open class Client(private val clientInfo: Implementation, options: Client
     /**
      * Sets the elicitation handler.
      *
-     * The handler receives both form-mode ([ElicitRequestFormParams]) and URL-mode
-     * ([io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestURLParams]) requests;
+     * The handler receives only requests in declared modes. If both form mode
+     * ([ElicitRequestFormParams]) and URL mode ([ElicitRequestURLParams]) are supported,
      * branch on `request.params` to tell them apart. For URL mode,
      * the host application must obtain explicit user consent and display the target domain before
      * navigating — the SDK never opens or validates the URL — and should return
