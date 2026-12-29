@@ -673,9 +673,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
         try {
             handler(notification)
-        } catch (e: CancellationException) {
-            throw e
         } catch (cause: Throwable) {
+            if (cause is CancellationException) currentCoroutineContext().ensureActive()
             logger.error(cause) { "Error handling notification: ${notification.method}" }
             onError(cause)
         }
@@ -729,7 +728,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             val result = try {
                 encodeResultForEra(era, handler(request, extra))
             } catch (e: CancellationException) {
-                // Intentional exception to the always-rethrow-CE convention, only at this boundary.
+                // Intentional exception to the always-rethrow-CE convention.
                 // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
                 if (handlerJob == null) currentCoroutineContext().ensureActive()
                 if (handlerJob?.isCancelled == true) throw e // genuine peer or close cancel: suppress the response

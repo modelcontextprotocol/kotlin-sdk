@@ -33,10 +33,15 @@ import io.modelcontextprotocol.kotlin.sdk.types.Request
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -45,7 +50,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 
@@ -122,13 +126,25 @@ class ProtocolTest {
     }
 
     @Test
-    fun `should propagate CancellationException from notification handler without calling onError`() = runTest {
+    fun `should not report cancellation of notification handler via onError`() = runTest {
         val (protocol, transport) = connectedProtocol()
-        protocol.fallbackNotificationHandler = { throw CancellationException("test cancellation") }
+        protocol.fallbackNotificationHandler = { awaitCancellation() }
 
-        shouldThrow<CancellationException> { transport.deliver(JSONRPCNotification(method = "test/notification")) }
+        val delivery = launch { transport.deliver(JSONRPCNotification(method = "test/notification")) }
+        runCurrent()
+        delivery.cancelAndJoin()
 
         protocol.errors shouldBe emptyList()
+    }
+
+    @Test
+    fun `should report own timeout of notification handler via onError`() = runTest {
+        val (protocol, transport) = connectedProtocol()
+        protocol.fallbackNotificationHandler = { withTimeout(1.seconds) { awaitCancellation() } }
+
+        transport.deliver(JSONRPCNotification(method = "test/notification"))
+
+        protocol.errors.single().shouldBeInstanceOf<TimeoutCancellationException>()
     }
 
     @Test
