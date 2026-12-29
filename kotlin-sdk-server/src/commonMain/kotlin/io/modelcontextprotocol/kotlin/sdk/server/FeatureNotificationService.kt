@@ -79,8 +79,8 @@ private class SessionNotificationJob {
         events: SharedFlow<NotificationEvent>,
         fromTimestamp: Long,
     ) {
-        logger.info { "Starting notification job from timestamp $fromTimestamp for sessionId: ${session.sessionId} " }
-        job = scope.launch {
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            logger.info { "Starting notification job for sessionId: ${session.sessionId} from $fromTimestamp" }
             events.takeWhile { it !is EndEvent }.collect { event ->
                 when (event) {
                     is SendEvent -> {
@@ -165,6 +165,10 @@ private class SessionNotificationJob {
      */
     fun unsubscribe(resourceKey: FeatureKey) {
         resourceSubscriptions.getAndUpdate { it.remove(resourceKey) }
+    }
+
+    fun start() {
+        job.start()
     }
 
     /**
@@ -257,29 +261,26 @@ internal class FeatureNotificationService(
      * @param session The session to subscribe.
      */
     internal fun subscribeSession(session: ServerSession) {
-        logger.info { "Subscribing session for notifications sessionId: ${session.sessionId}" }
+        val sessionId = session.sessionId
+        val job = SessionNotificationJob(
+            session = session,
+            scope = notificationScope,
+            events = notificationEvents,
+            fromTimestamp = getCurrentTimestamp(),
+        )
 
-        val timestamp = getCurrentTimestamp()
-
-        sessionNotificationJobs.getAndUpdate {
-            if (it.containsKey(session.sessionId)) {
-                logger.info { "Session already subscribed: ${session.sessionId}" }
-                return@getAndUpdate it
-            } else {
-                it.put(
-                    session.sessionId,
-                    SessionNotificationJob(
-                        session = session,
-                        scope = notificationScope,
-                        events = notificationEvents,
-                        // Save the first event id to process, as notification can be emitted after the subscription
-                        fromTimestamp = timestamp,
-                    ),
-                )
-            }
+        // The update may retry. Only start the collector after its job is registered.
+        val previous = sessionNotificationJobs.getAndUpdate { jobs ->
+            if (sessionId in jobs) jobs else jobs.putting(sessionId, job)
+        }
+        if (sessionId in previous) {
+            job.cancel()
+            logger.info { "Session already subscribed: $sessionId" }
+            return
         }
 
-        logger.info { "Subscribed session for notifications sessionId: ${session.sessionId}" }
+        job.start()
+        logger.info { "Subscribed session for notifications sessionId: $sessionId" }
     }
 
     /**
@@ -290,10 +291,8 @@ internal class FeatureNotificationService(
      */
     internal fun unsubscribeSession(session: ServerSession) {
         logger.info { "Unsubscribing from list changed notifications for sessionId: ${session.sessionId}" }
-        sessionNotificationJobs.getAndUpdate {
-            it[session.sessionId]?.cancel()
-            it.remove(session.sessionId)
-        }
+        val previous = sessionNotificationJobs.getAndUpdate { it.removing(session.sessionId) }
+        previous[session.sessionId]?.cancel()
         logger.info { "Unsubscribed from list changed notifications for sessionId: ${session.sessionId}" }
     }
 

@@ -37,6 +37,7 @@ class FeatureNotificationServiceTest {
             // Change the session map during the first launch to force a retry if launch happens inside the update.
             onFirstDispatch = { service.subscribeSession(second) }
             service.subscribeSession(first)
+            service.subscribeSession(first)
             testScheduler.runCurrent()
 
             service.toolListChangedListener.onFeatureUpdated("tool")
@@ -58,7 +59,9 @@ class FeatureNotificationServiceTest {
 
     private fun newSession() = ServerSession(
         serverInfo = Implementation(name = "test", version = "1"),
-        options = ServerOptions(capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true))),
+        options = ServerOptions(
+            capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = true)),
+        ),
         instructions = null,
     )
 
