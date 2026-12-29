@@ -72,6 +72,8 @@ import io.modelcontextprotocol.kotlin.sdk.utils.MatchResult
 import io.modelcontextprotocol.kotlin.sdk.utils.PathSegmentTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcherFactory
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -372,18 +374,25 @@ public open class Server(
             }
         }
 
-        // Register cleanup handler to remove session from list when it closes
+        // The transport can close during start or race with registration after connect returns.
+        val registrationLock = SynchronizedObject()
         session.onClose {
-            logger.debug { "Removing closed session from active sessions list" }
-            if (subscribeToFeatureNotifications) notificationService.unsubscribeSession(session)
-            sessionRegistry.removeSession(session.sessionId)
+            synchronized(registrationLock) {
+                logger.debug { "Removing closed session from active sessions list" }
+                if (subscribeToFeatureNotifications) notificationService.unsubscribeSession(session)
+                sessionRegistry.removeSession(session.sessionId)
+            }
         }
 
         logger.debug { "Server session connecting to transport" }
         session.connect(transport)
-        logger.debug { "Server session successfully connected to transport" }
-        sessionRegistry.addSession(session)
-        if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
+        synchronized(registrationLock) {
+            if (session.transport == null) return session
+
+            logger.debug { "Server session successfully connected to transport" }
+            sessionRegistry.addSession(session)
+            if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
+        }
 
         _onConnect()
         return session
