@@ -372,18 +372,18 @@ public open class Server(
             }
         }
 
+        logger.debug { "Server session connecting to transport" }
+        session.connect(transport)
+        logger.debug { "Server session successfully connected to transport" }
+        sessionRegistry.addSession(session)
+        if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
+
         // Register cleanup handler to remove session from list when it closes
         session.onClose {
             logger.debug { "Removing closed session from active sessions list" }
             if (subscribeToFeatureNotifications) notificationService.unsubscribeSession(session)
             sessionRegistry.removeSession(session.sessionId)
         }
-
-        logger.debug { "Server session connecting to transport" }
-        session.connect(transport)
-        logger.debug { "Server session successfully connected to transport" }
-        sessionRegistry.addSession(session)
-        if (subscribeToFeatureNotifications) notificationService.subscribeSession(session)
 
         _onConnect()
         return session
