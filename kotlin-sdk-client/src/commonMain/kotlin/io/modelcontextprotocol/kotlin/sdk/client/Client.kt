@@ -733,34 +733,30 @@ public open class Client(private val clientInfo: Implementation, options: Client
     override fun <T : Request> wrapRequestHandler(
         method: Method,
         block: suspend (T, RequestHandlerExtra) -> RequestResult?,
-    ): suspend (T, RequestHandlerExtra) -> RequestResult? = when (method) {
-        Method.Defined.SamplingCreateMessage -> { request, extra ->
-            if (request is CreateMessageRequest) validateSamplingToolsCapability(request, capabilities)
-            block(request, extra)
-        }
+    ): suspend (T, RequestHandlerExtra) -> RequestResult? = { request, extra ->
+        when (request) {
+            is CreateMessageRequest -> validateSamplingToolsCapability(request, capabilities)
 
-        Method.Defined.ElicitationCreate -> { request, extra ->
-            if (request is ElicitRequest) validateElicitationMode(request)
-            block(request, extra)
-        }
+            is ElicitRequest -> {
+                val elicitation = capabilities.elicitation
+                val supported = when (request.params) {
+                    is ElicitRequestURLParams -> elicitation.supportsUrl
 
-        else -> block
-    }
+                    // An empty elicitation capability implies form mode.
+                    is ElicitRequestFormParams ->
+                        elicitation != null && (elicitation.form != null || elicitation.url == null)
+                }
+                if (!supported) {
+                    throw McpException(
+                        code = RPCError.ErrorCode.INVALID_PARAMS,
+                        message = "Client does not support the requested elicitation mode",
+                    )
+                }
+            }
 
-    private fun validateElicitationMode(request: ElicitRequest) {
-        val elicitation = capabilities.elicitation
-        val supported = when (request.params) {
-            is ElicitRequestURLParams -> elicitation.supportsUrl
-
-            // An empty elicitation capability implies form mode.
-            is ElicitRequestFormParams -> elicitation != null && (elicitation.form != null || elicitation.url == null)
+            else -> Unit
         }
-        if (!supported) {
-            throw McpException(
-                code = RPCError.ErrorCode.INVALID_PARAMS,
-                message = "Client does not support the requested elicitation mode",
-            )
-        }
+        block(request, extra)
     }
 
     /**

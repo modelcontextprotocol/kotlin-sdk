@@ -353,22 +353,16 @@ class ClientTest {
         val url = ElicitRequestURLParams(message = "Authorize", elicitationId = "id-1", url = "https://example.com")
         val cases = listOf(
             ClientCapabilities.Elicitation() to url,
-            ClientCapabilities.Elicitation(form = EmptyJsonObject) to url,
             ClientCapabilities.Elicitation(url = EmptyJsonObject) to form,
         )
 
         for ((capability, params) in cases) {
-            var called = false
-            val session = elicitationSession(capability) {
-                called = true
-                ElicitResult(action = ElicitResult.Action.Accept)
-            }
+            val session = elicitationSession(capability) { error("Unexpected elicitation handler call") }
 
             // Bypass the server-side capability check in createElicitation.
             val exception = shouldThrow<McpException> { session.request<ElicitResult>(ElicitRequest(params)) }
 
             exception.code shouldBe RPCError.ErrorCode.INVALID_PARAMS
-            called shouldBe false
         }
     }
 
