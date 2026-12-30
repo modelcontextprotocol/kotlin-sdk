@@ -348,6 +348,21 @@ class ClientTest {
     }
 
     @Test
+    fun `should reject undeclared elicitation modes before calling the handler`() = runTest {
+        val form = ElicitRequestFormParams(message = "Your name?", requestedSchema = nameSchema(required = true))
+        val url = ElicitRequestURLParams(message = "Authorize", elicitationId = "id-1", url = "https://example.com")
+        val urlOnly = ClientCapabilities.Elicitation(url = EmptyJsonObject)
+        val formSession = elicitationSession { error("Unexpected elicitation handler call") }
+        val urlSession = elicitationSession(urlOnly) { error("Unexpected elicitation handler call") }
+
+        // Bypass the server-side capability check in createElicitation.
+        shouldThrow<McpException> { formSession.request<ElicitResult>(ElicitRequest(url)) }.code shouldBe
+            RPCError.ErrorCode.INVALID_PARAMS
+        shouldThrow<McpException> { urlSession.request<ElicitResult>(ElicitRequest(form)) }.code shouldBe
+            RPCError.ErrorCode.INVALID_PARAMS
+    }
+
+    @Test
     fun `should reject URL mode elicitation when client supports only form mode`() = runTest {
         val session = connect(newClient(ClientCapabilities(elicitation = ClientCapabilities.Elicitation())))
 
