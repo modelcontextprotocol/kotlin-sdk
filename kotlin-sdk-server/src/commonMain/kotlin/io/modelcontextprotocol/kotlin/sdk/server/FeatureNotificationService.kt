@@ -12,6 +12,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -206,9 +207,10 @@ internal class FeatureNotificationService(
     notificationBufferCapacity: Int = Channel.UNLIMITED,
     @OptIn(ExperimentalTime::class)
     private val clock: Clock = Clock.System,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** Coroutine scope used to handle asynchronous notifications. */
-    private val notificationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val notificationScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** Shared flow used to emit events within the feature notification service. */
     private val notificationEvents = MutableSharedFlow<NotificationEvent>(
