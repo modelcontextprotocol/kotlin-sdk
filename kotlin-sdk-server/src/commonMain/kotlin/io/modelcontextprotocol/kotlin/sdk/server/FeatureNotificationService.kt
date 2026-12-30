@@ -79,7 +79,7 @@ private class SessionNotificationJob {
         fromTimestamp: Long,
     ) {
         logger.info { "Starting notification job from timestamp $fromTimestamp for sessionId: ${session.sessionId} " }
-        job = scope.launch {
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.takeWhile { it !is EndEvent }.collect { event ->
                 when (event) {
                     is SendEvent -> {
@@ -361,6 +361,7 @@ internal class FeatureNotificationService(
         emitJobs.value.joinAll()
 
         // Emitting end event to complete all session notification jobs
+        val sessionJobs = sessionNotificationJobs.value.values
         notificationScope.launch {
             logger.info { "Emitting end event" }
             notificationEvents.emit(EndEvent(getCurrentTimestamp()))
@@ -368,7 +369,7 @@ internal class FeatureNotificationService(
         }.join()
 
         // Making sure all session notification jobs are completed (after receiving the end event)
-        sessionNotificationJobs.value.values.forEach { it.join() }
+        sessionJobs.forEach { it.join() }
         // Cancelling notification scope to stop processing further events
         notificationScope.cancel()
     }
