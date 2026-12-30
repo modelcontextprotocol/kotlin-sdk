@@ -734,27 +734,20 @@ public open class Client(private val clientInfo: Implementation, options: Client
         method: Method,
         block: suspend (T, RequestHandlerExtra) -> RequestResult?,
     ): suspend (T, RequestHandlerExtra) -> RequestResult? = { request, extra ->
-        when (request) {
-            is CreateMessageRequest -> validateSamplingToolsCapability(request, capabilities)
-
-            is ElicitRequest -> {
-                val elicitation = capabilities.elicitation
-                val supported = when (request.params) {
-                    is ElicitRequestURLParams -> elicitation.supportsUrl
-
-                    // An empty elicitation capability implies form mode.
-                    is ElicitRequestFormParams ->
-                        elicitation != null && (elicitation.form != null || elicitation.url == null)
-                }
-                if (!supported) {
-                    throw McpException(
-                        code = RPCError.ErrorCode.INVALID_PARAMS,
-                        message = "Client does not support the requested elicitation mode",
-                    )
-                }
+        if (request is CreateMessageRequest) validateSamplingToolsCapability(request, capabilities)
+        if (request is ElicitRequest) {
+            // An empty elicitation capability implies form mode.
+            val elicitation = capabilities.elicitation
+            val supported = when (request.params) {
+                is ElicitRequestURLParams -> elicitation.supportsUrl
+                is ElicitRequestFormParams -> elicitation?.form != null || !elicitation.supportsUrl
             }
-
-            else -> Unit
+            if (!supported) {
+                throw McpException(
+                    code = RPCError.ErrorCode.INVALID_PARAMS,
+                    message = "Client does not support the requested elicitation mode",
+                )
+            }
         }
         block(request, extra)
     }
