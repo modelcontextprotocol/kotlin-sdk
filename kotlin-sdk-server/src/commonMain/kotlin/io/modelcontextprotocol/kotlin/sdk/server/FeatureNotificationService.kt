@@ -257,24 +257,20 @@ internal class FeatureNotificationService(
     internal fun subscribeSession(session: ServerSession) {
         logger.info { "Subscribing session for notifications sessionId: ${session.sessionId}" }
 
-        val timestamp = getCurrentTimestamp()
+        val job = SessionNotificationJob(
+            session = session,
+            scope = notificationScope,
+            events = notificationEvents,
+            // Save the first event id to process, as notification can be emitted after the subscription
+            fromTimestamp = getCurrentTimestamp(),
+        )
 
-        sessionNotificationJobs.getAndUpdate {
-            if (it.containsKey(session.sessionId)) {
-                logger.info { "Session already subscribed: ${session.sessionId}" }
-                return@getAndUpdate it
-            } else {
-                it.put(
-                    session.sessionId,
-                    SessionNotificationJob(
-                        session = session,
-                        scope = notificationScope,
-                        events = notificationEvents,
-                        // Save the first event id to process, as notification can be emitted after the subscription
-                        fromTimestamp = timestamp,
-                    ),
-                )
-            }
+        val previous = sessionNotificationJobs.getAndUpdate {
+            if (session.sessionId in it) it else it.putting(session.sessionId, job)
+        }
+        if (session.sessionId in previous) {
+            logger.info { "Session already subscribed: ${session.sessionId}" }
+            job.cancel()
         }
 
         logger.info { "Subscribed session for notifications sessionId: ${session.sessionId}" }
