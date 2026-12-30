@@ -23,6 +23,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -213,10 +214,17 @@ internal class FeatureNotificationService(
     private val notificationScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** Shared flow used to emit events within the feature notification service. */
-    private val notificationEvents = MutableSharedFlow<NotificationEvent>(
+    private val mutableNotificationEvents = MutableSharedFlow<NotificationEvent>(
         extraBufferCapacity = notificationBufferCapacity,
         onBufferOverflow = BufferOverflow.SUSPEND,
     )
+
+    private val endEvent = atomic<EndEvent?>(null)
+
+    // Check after registration so a late collector cannot miss shutdown between the check and subscription.
+    private val notificationEvents = mutableNotificationEvents.onSubscription {
+        endEvent.value?.let { emit(it) }
+    }
 
     /** Active emit jobs. */
     private val emitJobs = atomic(persistentSetOf<Job>())
@@ -336,7 +344,7 @@ internal class FeatureNotificationService(
         // Launching emit lazily to put it to the jobs queue before the completion
         val job = notificationScope.launch(start = CoroutineStart.LAZY) {
             logger.debug { "Actually emitting notification $timestamp: $notification" }
-            notificationEvents.emit(SendEvent(timestamp, notification))
+            mutableNotificationEvents.emit(SendEvent(timestamp, notification))
             logger.debug { "Notification emitted $timestamp: $notification" }
         }
 
@@ -365,7 +373,9 @@ internal class FeatureNotificationService(
         // Emitting end event to complete all session notification jobs
         notificationScope.launch {
             logger.info { "Emitting end event" }
-            notificationEvents.emit(EndEvent(getCurrentTimestamp()))
+            val event = EndEvent(getCurrentTimestamp())
+            endEvent.value = event
+            mutableNotificationEvents.emit(event)
             logger.info { "End event emitted" }
         }.join()
 
