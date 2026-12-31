@@ -19,6 +19,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
+import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.CoroutineContext
 
 internal fun testServer(): Server = Server(
@@ -26,10 +27,10 @@ internal fun testServer(): Server = Server(
     options = ServerOptions(capabilities = ServerCapabilities()),
 )
 
-internal fun initializeRequest(): JSONRPCRequest = InitializeRequest(
+internal fun initializeRequest(experimental: JsonObject? = null): JSONRPCRequest = InitializeRequest(
     InitializeRequestParams(
         protocolVersion = LATEST_HANDSHAKE_VERSION,
-        capabilities = ClientCapabilities(),
+        capabilities = ClientCapabilities(experimental = experimental),
         clientInfo = Implementation(name = "test-client", version = "1.0.0"),
     ),
 ).toJSON()
