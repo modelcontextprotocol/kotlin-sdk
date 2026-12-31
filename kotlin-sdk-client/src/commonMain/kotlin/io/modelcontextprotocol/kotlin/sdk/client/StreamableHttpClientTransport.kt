@@ -444,10 +444,6 @@ public class StreamableHttpClientTransport(
         return delay.coerceAtMost(reconnectionOptions.maxReconnectionDelay)
     }
 
-    /**
-     * Checks if an SSE session error is non-retryable (404, 405, JSON-only, a redirect not followed).
-     * Returns `true` if non-retryable (should stop trying), `false` otherwise.
-     */
     private fun isNonRetryableSseError(e: SSEClientException): Boolean {
         val responseStatus = e.response?.status
         val responseContentType = e.response?.contentType()

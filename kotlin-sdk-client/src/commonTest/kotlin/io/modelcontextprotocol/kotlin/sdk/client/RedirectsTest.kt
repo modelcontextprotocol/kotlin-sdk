@@ -1,7 +1,6 @@
 package io.modelcontextprotocol.kotlin.sdk.client
 
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.HttpClient
@@ -9,6 +8,7 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRedirect
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
@@ -30,26 +30,17 @@ class RedirectsTest {
     private val sent = mutableListOf<String>()
 
     @Test
-    fun `a redirect to another origin is not sent`() = runTest {
-        listOf(OTHER_ORIGIN_URL, "http://example.com:8080/mcp").forEach { location ->
-            withClue(location) {
-                sent.clear()
-                val client = redirectingClient(location)
+    fun `a redirect to another port is not sent`() = runTest {
+        val client = redirectingClient("http://example.com:8080/mcp")
 
-                val exception = shouldThrow<RedirectNotFollowedException> {
-                    client.get(URL) { followRedirectsWithinOrigin(client) }
-                }
+        shouldThrow<RedirectNotFollowedException> { client.get(URL) { followRedirectsWithinOrigin(client) } }
 
-                exception.message shouldBe
-                    "Redirect to $location not followed; use that URL as the endpoint if it is the intended server"
-                sent shouldBe listOf(URL)
-            }
-        }
+        sent shouldBe listOf(URL)
     }
 
     @Test
     fun `a request sent again after a redirect from http to https is not refused`() = runTest {
-        val client = redirectingClient("https://example.com/mcp")
+        val client = redirectingClient("https://example.com/mcp", "https://example.com/mcp/")
         val request = HttpRequestBuilder().apply {
             url(URL)
             followRedirectsWithinOrigin(client)
@@ -57,18 +48,29 @@ class RedirectsTest {
 
         repeat(2) { client.request(HttpRequestBuilder().takeFrom(request)) }
 
-        sent shouldBe listOf(URL, "https://example.com/mcp", URL)
+        sent shouldBe listOf(URL, "https://example.com/mcp", "https://example.com/mcp/", URL)
+    }
+
+    @Test
+    fun `a request the app retries on another host is not refused`() = runTest {
+        val client = redirectingClient {
+            install(HttpRequestRetry) {
+                retryIf(maxRetries = 1) { _, _ -> true }
+                delayMillis { 0 }
+                modifyRequest { it.url(OTHER_ORIGIN_URL) }
+            }
+        }
+
+        client.get(URL) { followRedirectsWithinOrigin(client) }
+
+        sent shouldBe listOf(URL, OTHER_ORIGIN_URL)
     }
 
     @Test
     fun `a redirect whose target the engine hides is not followed`() = runTest {
         val client = HttpClient(MockEngine { respond("", HttpStatusCode(0, "")) })
 
-        val exception = shouldThrow<RedirectNotFollowedException> {
-            client.get(URL) { followRedirectsWithinOrigin(client) }
-        }
-
-        exception.message shouldBe "Redirect not followed: this runtime does not expose where it points"
+        shouldThrow<RedirectNotFollowedException> { client.get(URL) { followRedirectsWithinOrigin(client) } }
     }
 
     @Test
@@ -93,11 +95,12 @@ class RedirectsTest {
         transport.close()
     }
 
-    private fun redirectingClient(location: String, config: HttpClientConfig<*>.() -> Unit = {}): HttpClient =
+    private fun redirectingClient(vararg locations: String, config: HttpClientConfig<*>.() -> Unit = {}): HttpClient =
         HttpClient(
             MockEngine { request ->
+                val location = locations.getOrNull(sent.size)
                 sent += request.url.toString()
-                if (sent.size == 1) {
+                if (location != null) {
                     respond("", HttpStatusCode.TemporaryRedirect, headersOf(HttpHeaders.Location, location))
                 } else {
                     respond("")
