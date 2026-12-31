@@ -1,9 +1,11 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSocketServerSession
 import io.ktor.server.websocket.WebSockets
@@ -40,7 +42,11 @@ public fun Route.mcpWebSocket(
 ) {
     webSocket {
         mcpWebSocketEndpoint(block)
-    }.installWebSocketDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
+    }.installDnsRebindingProtection(
+        enabled = enableDnsRebindingProtection,
+        hosts = allowedHosts,
+        origins = allowedOrigins ?: allowedHosts?.map { "http://$it" },
+    )
 }
 
 /**
@@ -61,9 +67,9 @@ public fun Route.mcpWebSocket(
     allowedOrigins: List<String>? = null,
     block: () -> Server,
 ) {
-    webSocket(path) {
-        mcpWebSocketEndpoint(block)
-    }.installWebSocketDnsRebindingProtection(enableDnsRebindingProtection, allowedHosts, allowedOrigins)
+    route(path, HttpMethod.Get) {
+        mcpWebSocket(enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
+    }
 }
 
 /**
@@ -119,14 +125,6 @@ public fun Application.mcpWebSocket(
     }
 }
 
-private fun Route.installWebSocketDnsRebindingProtection(
-    enabled: Boolean = true,
-    hosts: List<String>? = null,
-    origins: List<String>? = null,
-) {
-    installDnsRebindingProtection(enabled, hosts, origins ?: hosts?.map { "http://$it" })
-}
-
 internal suspend fun WebSocketServerSession.mcpWebSocketEndpoint(block: () -> Server) {
     logger.info { "Ktor Server establishing new connection" }
     val transport = createMcpTransport(this)
@@ -157,7 +155,7 @@ private fun createMcpTransport(webSocketSession: WebSocketServerSession): WebSoc
 public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
     webSocket {
         createMcpServer(this, options, handler)
-    }.installWebSocketDnsRebindingProtection()
+    }.installDnsRebindingProtection()
 }
 
 /**
@@ -172,10 +170,11 @@ public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend S
     ReplaceWith(""),
     DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 public fun Route.mcpWebSocket(path: String, options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
-    webSocket(path) {
-        createMcpServer(this, options, handler)
-    }.installWebSocketDnsRebindingProtection()
+    route(path, HttpMethod.Get) {
+        mcpWebSocket(options, handler)
+    }
 }
 
 /**
@@ -194,7 +193,7 @@ public fun Route.mcpWebSocketTransport(handler: suspend WebSocketMcpServerTransp
         transport.start()
         handler(transport)
         transport.close()
-    }.installWebSocketDnsRebindingProtection()
+    }.installDnsRebindingProtection()
 }
 
 /**
@@ -208,13 +207,11 @@ public fun Route.mcpWebSocketTransport(handler: suspend WebSocketMcpServerTransp
     ReplaceWith("Routing.mcpWebSocket"),
     DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 public fun Route.mcpWebSocketTransport(path: String, handler: suspend WebSocketMcpServerTransport.() -> Unit = {}) {
-    webSocket(path) {
-        val transport = createMcpTransport(this)
-        transport.start()
-        handler(transport)
-        transport.close()
-    }.installWebSocketDnsRebindingProtection()
+    route(path, HttpMethod.Get) {
+        mcpWebSocketTransport(handler)
+    }
 }
 
 private suspend fun createMcpServer(
