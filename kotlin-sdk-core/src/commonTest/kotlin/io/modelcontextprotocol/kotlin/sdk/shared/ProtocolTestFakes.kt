@@ -58,6 +58,7 @@ internal class RecordingTransport(
     private var onMessageCallback: (suspend (JSONRPCMessage) -> Unit)? = null
 
     val sentWithOptions = mutableListOf<Pair<JSONRPCMessage, TransportSendOptions?>>()
+    var beforeSend: suspend () -> Unit = {}
 
     var closeCallback: (() -> Unit)? = null
         private set
@@ -67,6 +68,7 @@ internal class RecordingTransport(
     }
 
     override suspend fun send(message: JSONRPCMessage, options: TransportSendOptions?) {
+        beforeSend()
         sendFailure?.let { throw it }
         sentWithOptions.add(message to options)
         sentMessages.send(message)
