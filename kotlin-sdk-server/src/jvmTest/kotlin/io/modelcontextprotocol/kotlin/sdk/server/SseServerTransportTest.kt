@@ -12,7 +12,9 @@ import io.ktor.server.application.install
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
+import io.ktor.server.sse.sse
 import io.ktor.server.testing.testApplication
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 
@@ -41,6 +43,26 @@ class SseServerTransportTest {
 
         response.status shouldBe HttpStatusCode.InternalServerError
         delivered.get() shouldBe false
+    }
+
+    @Test
+    fun `onClose is called when the SSE stream fails`() = testApplication {
+        val closed = AtomicBoolean(false)
+        application {
+            install(SSE)
+            routing {
+                sse("/") {
+                    val transport = SseServerTransport("/messages", this)
+                    transport.onClose { closed.set(true) }
+                    transport.start()
+                    throw IOException("The client is gone")
+                }
+            }
+        }
+
+        client.prepareGet("/").execute()
+
+        closed.get() shouldBe true
     }
 
     @Test
