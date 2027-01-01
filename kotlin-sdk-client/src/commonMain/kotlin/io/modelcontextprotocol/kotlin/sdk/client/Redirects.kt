@@ -34,6 +34,8 @@ internal fun HttpRequestBuilder.followRedirectsWithinOrigin(client: HttpClient) 
                 )
 
                 in 300..399 -> chain.start = chain.start ?: response.request.url
+
+                else -> chain.start = null
             }
         }
         client.monitor.subscribe(HttpRequestIsReadyForSending) { request ->

@@ -17,6 +17,7 @@ import io.ktor.client.request.url
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.http.isSuccess
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import kotlinx.coroutines.test.runTest
@@ -53,9 +54,9 @@ class RedirectsTest {
 
     @Test
     fun `a request the app retries on another host is not refused`() = runTest {
-        val client = redirectingClient {
+        val client = redirectingClient("http://example.com/mcp/") {
             install(HttpRequestRetry) {
-                retryIf(maxRetries = 1) { _, _ -> true }
+                retryIf(maxRetries = 1) { _, response -> response.status.isSuccess() }
                 delayMillis { 0 }
                 modifyRequest { it.url(OTHER_ORIGIN_URL) }
             }
@@ -63,7 +64,7 @@ class RedirectsTest {
 
         client.get(URL) { followRedirectsWithinOrigin(client) }
 
-        sent shouldBe listOf(URL, OTHER_ORIGIN_URL)
+        sent shouldBe listOf(URL, "http://example.com/mcp/", OTHER_ORIGIN_URL)
     }
 
     @Test
