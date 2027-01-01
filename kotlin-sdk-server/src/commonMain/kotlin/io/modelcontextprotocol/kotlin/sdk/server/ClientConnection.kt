@@ -17,6 +17,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.IncludeContext
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequest
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingLevel
@@ -36,7 +38,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.missingIn
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 private val logger = KotlinLogging.logger {}
 
@@ -44,6 +49,9 @@ private val logger = KotlinLogging.logger {}
  * Represents a connection interface between a server and a client, enabling
  * communication through notifications, requests, and other operations.
  * This interface defines various methods to facilitate the interaction.
+ *
+ * Since protocol version `2026-07-28`, an answer to [createMessage], [listRoots] or [createElicitation] runs the
+ * handler again from the start, so the code before them must be idempotent. The answers are untrusted input.
  */
 public interface ClientConnection {
 
@@ -216,6 +224,29 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
         return session.request(request, options)
     }
 
+    private suspend inline fun <reified T : InputResponse> ask(request: InputRequest, options: RequestOptions?): T {
+        val extra = currentRequestHandlerExtra()
+        if (extra?.envelope == null) return request(request.withElicitationId(), options)
+        val replay = currentCoroutineContext()[InputReplay]?.takeIf { it.session === session } ?: throw McpException(
+            code = RPCError.ErrorCode.METHOD_NOT_FOUND,
+            message = "Protocol version ${extra.protocolVersion} allows ${request.method.value} only while " +
+                "handling tools/call, prompts/get or resources/read of the same session",
+        )
+        return replay.ask(request) as? T ?: throw McpException(
+            code = RPCError.ErrorCode.INVALID_PARAMS,
+            message = "The input response is not an answer to ${request.method.value}",
+        )
+    }
+
+    suspend fun answer(request: InputRequest): InputResponse {
+        val options = RequestOptions(timeout = INPUT_TIMEOUT)
+        return when (request) {
+            is ElicitRequest -> createElicitation(request, options)
+            is CreateMessageRequest -> createMessage(request, options)
+            is ListRootsRequest -> listRoots(request, options)
+        }
+    }
+
     override suspend fun notification(notification: ServerNotification, relatedRequestId: RequestId?) {
         if (notification is LoggingMessageNotification && !isMessageAccepted(notification.params.level)) {
             logger.trace { "Filtering out logging message with level ${notification.params.level}" }
@@ -233,13 +264,7 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
     override suspend fun createMessage(request: CreateMessageRequest, options: RequestOptions?): CreateMessageResult {
         val params = request.params
 
-        requireBackChannel(Method.Defined.SamplingCreateMessage)
-        val needsTools = params.tools != null || params.toolChoice != null
-        requireClientCapabilities(
-            ClientCapabilities(
-                sampling = ClientCapabilities.Sampling(tools = EmptyJsonObject.takeIf { needsTools }),
-            ),
-        )
+        requireClientCapabilities(request)
 
         val caps = governingClientCapabilities()
         if (params.includeContext != null && params.includeContext != IncludeContext.None) {
@@ -261,27 +286,18 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
                 "tools=${params.tools?.size ?: 0}, toolChoice=${params.toolChoice?.mode}"
         }
         logger.trace { "Full createMessage params: $request" }
-        return request(request, options)
+        return ask(request, options)
     }
 
     override suspend fun listRoots(request: ListRootsRequest, options: RequestOptions?): ListRootsResult {
-        requireBackChannel(Method.Defined.RootsList)
-        requireClientCapabilities(ClientCapabilities(roots = ClientCapabilities.Roots()))
+        requireClientCapabilities(request)
         logger.debug { "Listing roots" }
-        return request(request, options)
+        return ask(request, options)
     }
 
     override suspend fun createElicitation(request: ElicitRequest, options: RequestOptions?): ElicitResult {
         val params = request.params
-        requireBackChannel(Method.Defined.ElicitationCreate)
-        requireClientCapabilities(
-            ClientCapabilities(
-                elicitation = when (params) {
-                    is ElicitRequestURLParams -> ClientCapabilities.Elicitation(url = EmptyJsonObject)
-                    is ElicitRequestFormParams -> ClientCapabilities.Elicitation(form = EmptyJsonObject)
-                },
-            ),
-        )
+        requireClientCapabilities(request)
         logger.debug {
             when (params) {
                 is ElicitRequestFormParams ->
@@ -294,7 +310,7 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
             }
         }
         logger.trace { "ElicitRequest: $request" }
-        val result: ElicitResult = request(request, options)
+        val result: ElicitResult = ask(request, options)
         if (params is ElicitRequestFormParams && result.action == ElicitResult.Action.Accept) {
             // Peer-response backstop: accepted form content is client-supplied. Absent content is
             // validated as an empty object so declared `required` properties still apply.
@@ -395,23 +411,6 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
         currentRequestHandlerExtra()?.clientCapabilities ?: session.clientCapabilities
 
     /**
-     * Refuses a server-initiated request on a connection whose revision has none.
-     *
-     * Protocol revision `2026-07-28` removed sampling, elicitation and roots as server-initiated
-     * requests. A server that needs them must be reached over `2025-11-25` or earlier.
-     */
-    private suspend fun requireBackChannel(method: Method) {
-        val extra = currentRequestHandlerExtra() ?: return
-        if (extra.envelope == null) return
-        throw McpException(
-            code = RPCError.ErrorCode.METHOD_NOT_FOUND,
-            message = "${method.value} was removed in protocol version ${extra.protocolVersion}: " +
-                "server-initiated requests are replaced by multi-round-trip requests, which this " +
-                "SDK does not implement yet. Serve peers that need it over 2025-11-25 or earlier.",
-        )
-    }
-
-    /**
      * Refuses a legacy-only notification on a request whose revision removed it.
      *
      * Protocol revision `2026-07-28` removed URL-elicitation completion along with the
@@ -426,6 +425,27 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
                 "URL-elicitation completion and its elicitationId do not exist on this revision. " +
                 "Serve peers that need it over 2025-11-25 or earlier.",
         )
+    }
+
+    suspend fun requireClientCapabilities(request: InputRequest) {
+        val required = when (request) {
+            is CreateMessageRequest -> {
+                val needsTools = request.params.tools != null || request.params.toolChoice != null
+                ClientCapabilities(
+                    sampling = ClientCapabilities.Sampling(tools = EmptyJsonObject.takeIf { needsTools }),
+                )
+            }
+
+            is ListRootsRequest -> ClientCapabilities(roots = ClientCapabilities.Roots())
+
+            is ElicitRequest -> ClientCapabilities(
+                elicitation = when (request.params) {
+                    is ElicitRequestURLParams -> ClientCapabilities.Elicitation(url = EmptyJsonObject)
+                    is ElicitRequestFormParams -> ClientCapabilities.Elicitation(form = EmptyJsonObject)
+                },
+            )
+        }
+        requireClientCapabilities(required)
     }
 
     /**
@@ -444,4 +464,10 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
     }
 
     private val RequestHandlerExtra.isRequestScoped: Boolean get() = envelope != null
+}
+
+@OptIn(ExperimentalUuidApi::class)
+private fun InputRequest.withElicitationId(): InputRequest {
+    val params = params as? ElicitRequestURLParams ?: return this
+    return ElicitRequest(params.copy(elicitationId = params.elicitationId ?: Uuid.random().toString()))
 }

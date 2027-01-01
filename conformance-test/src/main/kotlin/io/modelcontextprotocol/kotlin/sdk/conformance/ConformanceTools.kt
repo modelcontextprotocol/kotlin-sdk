@@ -6,7 +6,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.AudioContent
 import io.modelcontextprotocol.kotlin.sdk.types.BooleanSchema
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
-import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.DoubleSchema
@@ -19,12 +18,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.LegacyTitledEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingLevel
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
 import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotificationParams
-import io.modelcontextprotocol.kotlin.sdk.types.McpException
-import io.modelcontextprotocol.kotlin.sdk.types.McpJson
-import io.modelcontextprotocol.kotlin.sdk.types.MissingRequiredClientCapabilityData
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotificationParams
-import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.SamplingMessage
 import io.modelcontextprotocol.kotlin.sdk.types.StringSchema
@@ -35,14 +30,11 @@ import io.modelcontextprotocol.kotlin.sdk.types.TitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
-import io.modelcontextprotocol.kotlin.sdk.types.missingIn
-import io.modelcontextprotocol.kotlin.sdk.types.toEnvelopeOrNull
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
-import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -497,17 +489,7 @@ private fun Server.registerStatelessDiagnosticTools() {
     addTool(
         name = "test_missing_capability",
         description = "Requires the sampling client capability",
-    ) { request ->
-        val declared = request.meta?.toEnvelopeOrNull()?.clientCapabilities
-        if (declared != null) {
-            ClientCapabilities(sampling = ClientCapabilities.sampling).missingIn(declared)?.let { missing ->
-                throw McpException(
-                    code = RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY,
-                    message = "test_missing_capability needs the sampling capability",
-                    data = McpJson.encodeToJsonElement(MissingRequiredClientCapabilityData(missing)),
-                )
-            }
-        }
+    ) {
         createMessage(
             CreateMessageRequest(
                 CreateMessageRequestParams(

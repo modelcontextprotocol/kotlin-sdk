@@ -55,7 +55,7 @@ public data class Root(
  * @property params Optional request parameters containing metadata.
  */
 @Serializable
-public data class ListRootsRequest(override val params: BaseRequestParams? = null) : ServerRequest {
+public data class ListRootsRequest(override val params: BaseRequestParams? = null) : InputRequest {
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault
     override val method: Method = Method.Defined.RootsList
@@ -84,4 +84,4 @@ public data class ListRootsResult(
     val resultType: String = COMPLETE_RESULT_TYPE,
     @SerialName("_meta")
     override val meta: ResultMeta? = null,
-) : ClientResult
+) : InputResponse

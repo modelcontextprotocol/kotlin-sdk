@@ -11,6 +11,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.CustomResult
 import io.modelcontextprotocol.kotlin.sdk.types.DEFAULT_NEGOTIATED_PROTOCOL_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequest
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequiredResult
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponseRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCEmptyMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
@@ -46,6 +50,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.outboundErrorCode
 import io.modelcontextprotocol.kotlin.sdk.types.toEnvelopeLenient
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
 import io.modelcontextprotocol.kotlin.sdk.types.validateEnvelope
+import io.modelcontextprotocol.kotlin.sdk.types.withInput
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
@@ -63,8 +68,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -83,6 +91,7 @@ import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger { }
@@ -130,6 +139,9 @@ internal const val DEFAULT_MAX_CONCURRENT_HANDLERS: Int = 64
 
 /** Default cap on launched-but-not-completed inbound handlers per connection. */
 internal const val DEFAULT_MAX_IN_FLIGHT_HANDLERS: Int = 256
+
+private const val MAX_INPUT_ROUNDS = 10
+private val STATE_ONLY_ROUND_DELAY = 250.milliseconds
 
 /**
  * Options that can be given per request.
@@ -1151,6 +1163,12 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                             "Cannot determine RequestResult type from JSON: ${value.json.keys}",
                         )
                     }
+                    if (value is InputRequiredResult && request.params !is InputResponseRequestParams) {
+                        throw McpException(
+                            code = RPCError.ErrorCode.INVALID_PARAMS,
+                            message = "${request.method.value} cannot be answered with \"${value.resultType}\"",
+                        )
+                    }
                     @Suppress("UNCHECKED_CAST")
                     result.complete(value as T)
                 } catch (e: Throwable) {
@@ -1313,6 +1331,54 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         method: Method,
         block: suspend (T, RequestHandlerExtra) -> RequestResult?,
     ): suspend (T, RequestHandlerExtra) -> RequestResult? = block
+
+    @InternalMcpApi
+    protected suspend fun answerInputRequest(id: RequestId, request: InputRequest): InputResponse {
+        val connection = connectionRef.value ?: error("Not connected")
+        val handler = requestHandlers[request.method.value] ?: fallbackRequestHandler ?: throw McpException(
+            code = RPCError.ErrorCode.METHOD_NOT_FOUND,
+            message = "No handler for ${request.method.value}",
+        )
+        val extra = RequestHandlerExtra(
+            requestId = id,
+            method = request.method,
+            protocol = this,
+            capturedTransport = connection.transport,
+            era = outboundEra,
+            meta = request.params?.meta,
+        )
+        return withContext(connection.handlerScope.coroutineContext.minusKey(Job)) {
+            handler(request.toJSON().copy(id = id), extra) as? InputResponse
+                ?: error("The handler for ${request.method.value} returned no input response")
+        }
+    }
+
+    @InternalMcpApi
+    protected suspend fun <T : Request, R : RequestResult?> repeatWithInput(
+        request: T,
+        answer: suspend (RequestId, InputRequest) -> InputResponse,
+        send: suspend (T) -> R,
+    ): R {
+        var result = send(request)
+        var rounds = 0
+        while (result is InputRequiredResult) {
+            if (rounds++ == MAX_INPUT_ROUNDS) {
+                throw McpException(
+                    code = RPCError.ErrorCode.INTERNAL_ERROR,
+                    message = "${request.method.value} still requires input after $MAX_INPUT_ROUNDS rounds",
+                )
+            }
+            val inputRequests = result.inputRequests.orEmpty()
+            if (inputRequests.isEmpty()) delay(STATE_ONLY_ROUND_DELAY)
+            val inputResponses = coroutineScope {
+                inputRequests
+                    .mapValues { (key, inputRequest) -> async { answer(RequestId(key), inputRequest) } }
+                    .mapValues { (_, response) -> response.await() }
+            }
+            result = send(request.withInput(inputResponses.ifEmpty { null }, result.requestState))
+        }
+        return result
+    }
 
     /**
      * Removes the request handler for the given method.

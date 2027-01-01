@@ -46,4 +46,5 @@ fun createConformanceServer(): Server = Server(
     registerConformancePrompts()
     registerConformanceCompletions()
     registerConformanceSkills()
+    registerConformanceInputRequired()
 }

@@ -139,9 +139,12 @@ class ModernStreamableHttpTest {
 
     @Test
     fun `a method-not-found raised inside a handler stays in band on 200`() = testApplication {
-        servePrompt { GetPromptResult(messages = emptyList(), description = listRoots().roots.toString()) }
+        servePrompt {
+            ping()
+            GetPromptResult(messages = emptyList())
+        }
 
-        val response = post(getPrompt(clientCapabilities = """{"roots":{}}"""), method = "prompts/get", name = "greet")
+        val response = post(getPrompt(clientCapabilities = "{}"), method = "prompts/get", name = "greet")
 
         response.status shouldBe HttpStatusCode.OK
         response.errorCode() shouldBe RPCError.ErrorCode.METHOD_NOT_FOUND

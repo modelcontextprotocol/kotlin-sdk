@@ -233,9 +233,12 @@ public data class CallToolRequestParams(
     val name: String,
     val arguments: JsonObject? = null,
     val task: TaskMetadata? = null,
+    @Serializable(with = InputResponsesSerializer::class)
+    override val inputResponses: Map<String, InputResponse>? = null,
+    override val requestState: String? = null,
     @SerialName("_meta")
     override val meta: RequestMeta? = null,
-) : RequestParams
+) : InputResponseRequestParams
 
 /**
  * The server's response to a [CallToolRequest].

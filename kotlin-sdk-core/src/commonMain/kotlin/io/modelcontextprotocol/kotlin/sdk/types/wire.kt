@@ -128,6 +128,7 @@ internal val RequestResult.resultTypeOrNull: String?
         is ListSkillsResult -> resultType
         is GetSkillResult -> resultType
         is ReadResourceDirectoryResult -> resultType
+        is InputRequiredResult -> resultType
         is GetTaskPayloadResult -> json.resultTypeString()
         is CustomResult -> json.resultTypeString()
         is WireResult -> json.resultTypeString()
@@ -151,7 +152,7 @@ internal fun JsonObject.resultTypeString(): String? = (this["resultType"] as? Js
 internal fun checkInboundResult(era: ProtocolEra, result: RequestResult) {
     if (era != ProtocolEra.Modern) return
     val declared = result.resultTypeOrNull ?: return
-    if (declared != COMPLETE_RESULT_TYPE) {
+    if (declared != COMPLETE_RESULT_TYPE && result !is InputRequiredResult) {
         throw McpException(
             code = RPCError.ErrorCode.INVALID_PARAMS,
             message = "Unrecognized resultType \"$declared\"",

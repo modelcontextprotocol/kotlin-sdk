@@ -13,23 +13,8 @@ server:
   - json-schema-2020-12:sep-2106-conditional-keywords-preserved
   # SEP-2243 Mcp-Param-* headers
   - http-custom-header-server-validation
-  # SEP-2322 multi round-trip requests
-  - input-required-result-basic-elicitation
-  - input-required-result-basic-sampling
-  - input-required-result-basic-list-roots
-  - input-required-result-request-state
-  - input-required-result-multiple-input-requests
-  - input-required-result-multi-round
-  - input-required-result-non-tool-request
-  - input-required-result-result-type
-  - input-required-result-tampered-state
-  - input-required-result-capability-check
-  - input-required-result-ignore-extra-params
-  - input-required-result-missing-input-response
 
 client:
-  # SEP-2322 multi round-trip requests
-  - sep-2322-client-request-state
   # SEP-2243 x-mcp-header
   - http-custom-headers
   - http-invalid-tool-headers

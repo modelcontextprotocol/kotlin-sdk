@@ -107,8 +107,10 @@ private val SKILL_URI = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://[^?#]+/SKILL\.md""")
  *   result as fresh. `0`, the default, is immediately stale.
  * @property discoverCacheScope Whether shared caches may serve this server's `server/discover` result
  *   to principals other than the one that fetched it. Private by default.
- * @throws IllegalArgumentException if [discoverTtlMs] is negative, or [capabilities] declare the Skills extension
- *   without resources
+ * @param requestStateKey Secret of at least 32 bytes that signs the `requestState` of `input_required` results.
+ *   Random per process by default, so instances that serve the same clients need a common one.
+ * @throws IllegalArgumentException if [discoverTtlMs] is negative, [capabilities] declare the Skills extension
+ *   without resources, or [requestStateKey] is too short
  */
 @OptIn(ExperimentalMcpApi::class)
 public class ServerOptions(
@@ -119,14 +121,20 @@ public class ServerOptions(
     public val sendServerInfo: Boolean = true,
     public val discoverTtlMs: Long = 0,
     public val discoverCacheScope: CacheScope = CacheScope.Private,
+    requestStateKey: ByteArray? = null,
 ) : ProtocolOptions(
     enforceStrictCapabilities = enforceStrictCapabilities,
     handlerCoroutineContext = handlerCoroutineContext,
 ) {
+    internal val requestStateKey: ByteArray? = requestStateKey?.copyOf()
+
     init {
         // Checked here rather than where the result is built, so a misconfigured server fails at
         // startup instead of on the first request that would have carried the hint.
         require(discoverTtlMs >= 0) { "discoverTtlMs must be non-negative, but was $discoverTtlMs" }
+        require(requestStateKey == null || requestStateKey.size >= SHA256_SIZE) {
+            "requestStateKey must have at least $SHA256_SIZE bytes"
+        }
         require(capabilities.extensions?.get(SKILLS_EXTENSION_ID) == null || capabilities.resources != null) {
             "The $SKILLS_EXTENSION_ID extension serves skill files as resources, so it needs the resources capability"
         }
@@ -872,6 +880,8 @@ public open class Server(
                 session.clientConnection.handler(request)
             }
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: InputRequiredException) {
             throw e
         } catch (e: UrlElicitationRequiredException) {
             // Surface a required URL-mode elicitation as a JSON-RPC error (-32042)

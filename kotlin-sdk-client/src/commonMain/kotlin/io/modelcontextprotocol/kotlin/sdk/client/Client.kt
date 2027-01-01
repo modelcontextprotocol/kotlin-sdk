@@ -125,9 +125,9 @@ private val logger = KotlinLogging.logger {}
  * @param enforceStrictCapabilities Whether to strictly enforce capabilities when interacting with the server.
  * @param handlerCoroutineContext Coroutine context for inbound handlers. See [ProtocolOptions.handlerCoroutineContext].
  * @property versionNegotiation How [Client.connect] settles which protocol lifecycle to speak.
- *   Defaults to the `initialize` handshake, the only lifecycle offering sampling, elicitation,
- *   roots, `ping`, `logging/setLevel` and resource subscriptions. Set [VersionNegotiationMode.Auto]
- *   to probe `server/discover` and adopt the request-scoped lifecycle where the server offers it.
+ *   Defaults to the `initialize` handshake, the only lifecycle offering `ping`, `logging/setLevel`
+ *   and resource subscriptions. Set [VersionNegotiationMode.Auto] to probe `server/discover` and adopt
+ *   the request-scoped lifecycle where the server offers it.
  * @property logLevel Minimum severity of `notifications/message` a server may emit while serving
  *   this client's requests, on the request-scoped lifecycle only, where a server emits nothing for
  *   a request that did not ask. Ignored on the handshake lifecycle, where [Client.setLoggingLevel]
@@ -789,8 +789,9 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * @return The requested prompt details, or `null` if not found.
      * @throws IllegalStateException If the server does not support prompts.
      */
+    @OptIn(InternalMcpApi::class)
     public suspend fun getPrompt(request: GetPromptRequest, options: RequestOptions? = null): GetPromptResult =
-        request(request, options)
+        repeatWithInput(request, ::answerInputRequest) { request<RequestResult>(it, options) } as GetPromptResult
 
     /**
      * Lists all available prompts from the server.
@@ -857,11 +858,17 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * @return The resource content, or `null` if the resource is not found.
      * @throws IllegalStateException If the server does not support resources.
      */
+    @OptIn(InternalMcpApi::class)
     public suspend fun readResource(
         request: ReadResourceRequest,
         options: RequestOptions? = null,
         cacheMode: CacheMode = CacheMode.Use,
-    ): ReadResourceResult = cached(request.method.value, request.params.uri, cacheMode) { request(request, options) }
+    ): ReadResourceResult = repeatWithInput(request, ::answerInputRequest) { attempt ->
+        val hasInput = attempt.params.inputResponses != null || attempt.params.requestState != null
+        cached<RequestResult>(attempt.method.value, attempt.params.uri, cacheMode, cacheable = !hasInput) {
+            request(attempt, options)
+        }
+    } as ReadResourceResult
 
     /**
      * Lists the skills the server serves.
@@ -983,8 +990,9 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * @throws IllegalStateException If the server does not support tools.
      * @throws McpException If the request fails, e.g. with `INVALID_PARAMS` when the tool is unknown.
      */
+    @OptIn(InternalMcpApi::class)
     public suspend fun callTool(request: CallToolRequest, options: RequestOptions? = null): CallToolResult =
-        request(request, options)
+        repeatWithInput(request, ::answerInputRequest) { request<RequestResult>(it, options) } as CallToolResult
 
     /**
      * Lists all available tools on the server.

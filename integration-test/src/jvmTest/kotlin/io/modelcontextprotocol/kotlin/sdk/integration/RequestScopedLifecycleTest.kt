@@ -17,8 +17,6 @@ import io.modelcontextprotocol.kotlin.sdk.testing.ChannelTransport
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
-import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
-import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
@@ -34,8 +32,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.MODERN_PROTOCOL_VERSIONS
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
-import io.modelcontextprotocol.kotlin.sdk.types.Role
-import io.modelcontextprotocol.kotlin.sdk.types.SamplingMessage
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequestParams
@@ -182,53 +178,6 @@ class RequestScopedLifecycleTest {
     }
 
     @Test
-    fun `a server asking a request-scoped client for roots is refused`() = runBlocking {
-        val refusal = CompletableDeferred<McpException>()
-        val client = connect(VersionNegotiationMode.Auto) {
-            refusal.complete(assertFailsWith { listRoots() })
-            ok()
-        }
-
-        client.callTool("echo", emptyMap())
-
-        // Server-initiated requests are replaced by multi-round-trip requests, which this SDK does
-        // not implement — so this refusal is what a server author meets, and it must be legible.
-        refusal.await().code shouldBe RPCError.ErrorCode.METHOD_NOT_FOUND
-        client.close()
-    }
-
-    @Test
-    fun `a server request the revision removed is refused as removed even without the capability`() = runBlocking {
-        val codes = CompletableDeferred<List<Int?>>()
-        val client = connect(VersionNegotiationMode.Auto, capabilities = ClientCapabilities()) {
-            codes.complete(
-                listOf(
-                    refusalCode { listRoots() },
-                    refusalCode {
-                        createMessage(
-                            CreateMessageRequest(
-                                CreateMessageRequestParams(
-                                    maxTokens = 1,
-                                    messages = listOf(SamplingMessage(Role.User, TextContent("hi"))),
-                                ),
-                            ),
-                        )
-                    },
-                    refusalCode {
-                        createElicitation("confirm?", ElicitRequestParams.RequestedSchema(properties = emptyMap()))
-                    },
-                ),
-            )
-            ok()
-        }
-
-        client.callTool("echo", emptyMap())
-
-        codes.await() shouldBe List(3) { RPCError.ErrorCode.METHOD_NOT_FOUND }
-        client.close()
-    }
-
-    @Test
     fun `a handshake client lacking a capability a tool needs gets a failed tool result`() = runBlocking {
         val client = connect(VersionNegotiationMode.Legacy) {
             createElicitation("confirm?", ElicitRequestParams.RequestedSchema(properties = emptyMap()))
@@ -326,9 +275,6 @@ class RequestScopedLifecycleTest {
     }
 
     private fun ok() = CallToolResult(content = listOf(TextContent("ok")))
-
-    private suspend fun refusalCode(block: suspend () -> Unit): Int? =
-        (runCatching { block() }.exceptionOrNull() as? McpException)?.code
 
     private suspend fun Client.awaitEarlierServerMessages() {
         callTool("echo", emptyMap())

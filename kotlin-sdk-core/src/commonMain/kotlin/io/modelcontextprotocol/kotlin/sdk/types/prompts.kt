@@ -147,9 +147,12 @@ public data class GetPromptRequest(override val params: GetPromptRequestParams) 
 public data class GetPromptRequestParams(
     val name: String,
     val arguments: Map<String, String>? = null,
+    @Serializable(with = InputResponsesSerializer::class)
+    override val inputResponses: Map<String, InputResponse>? = null,
+    override val requestState: String? = null,
     @SerialName("_meta")
     override val meta: RequestMeta? = null,
-) : RequestParams
+) : InputResponseRequestParams
 
 /**
  * The server's response to a [GetPromptRequest] from the client.

@@ -311,6 +311,27 @@ sealed interface io.modelcontextprotocol.kotlin.sdk.types/EnumSchemaDefinition :
     }
 }
 
+sealed interface io.modelcontextprotocol.kotlin.sdk.types/InputRequest : io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/InputRequest|null[0]
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types/InputRequest.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/InputRequest> // io.modelcontextprotocol.kotlin.sdk.types/InputRequest.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types/InputRequest.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+sealed interface io.modelcontextprotocol.kotlin.sdk.types/InputResponse : io.modelcontextprotocol.kotlin.sdk.types/ClientResult { // io.modelcontextprotocol.kotlin.sdk.types/InputResponse|null[0]
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // io.modelcontextprotocol.kotlin.sdk.types/InputResponse.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/InputResponse> // io.modelcontextprotocol.kotlin.sdk.types/InputResponse.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // io.modelcontextprotocol.kotlin.sdk.types/InputResponse.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+sealed interface io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams|null[0]
+    abstract val inputResponses // io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams.inputResponses|{}inputResponses[0]
+        abstract fun <get-inputResponses>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams.inputResponses.<get-inputResponses>|<get-inputResponses>(){}[0]
+    abstract val requestState // io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams.requestState|{}requestState[0]
+        abstract fun <get-requestState>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams.requestState.<get-requestState>|<get-requestState>(){}[0]
+}
+
 sealed interface io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage { // io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage|null[0]
     abstract val jsonrpc // io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage.jsonrpc|{}jsonrpc[0]
         abstract fun <get-jsonrpc>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage.jsonrpc.<get-jsonrpc>|<get-jsonrpc>(){}[0]
@@ -762,7 +783,9 @@ abstract class io.modelcontextprotocol.kotlin.sdk.shared/Protocol { // io.modelc
     final fun removeNotificationHandler(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.removeNotificationHandler|removeNotificationHandler(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     final fun removeRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.removeRequestHandler|removeRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method){}[0]
     final inline fun <#A1: reified io.modelcontextprotocol.kotlin.sdk.types/Request> setRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method, noinline kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?>) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.setRequestHandler|setRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method;kotlin.coroutines.SuspendFunction2<0:0,io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra,io.modelcontextprotocol.kotlin.sdk.types.RequestResult?>){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>}[0]
+    final suspend fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/Request, #B1: io.modelcontextprotocol.kotlin.sdk.types/RequestResult?> repeatWithInput(#A1, kotlin.coroutines/SuspendFunction2<io.modelcontextprotocol.kotlin.sdk.types/RequestId, io.modelcontextprotocol.kotlin.sdk.types/InputRequest, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>, kotlin.coroutines/SuspendFunction1<#A1, #B1>): #B1 // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.repeatWithInput|repeatWithInput(0:0;kotlin.coroutines.SuspendFunction2<io.modelcontextprotocol.kotlin.sdk.types.RequestId,io.modelcontextprotocol.kotlin.sdk.types.InputRequest,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>;kotlin.coroutines.SuspendFunction1<0:0,0:1>){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>;1§<io.modelcontextprotocol.kotlin.sdk.types.RequestResult?>}[0]
     final suspend fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/RequestResult> request(io.modelcontextprotocol.kotlin.sdk.types/Request, io.modelcontextprotocol.kotlin.sdk.shared/RequestOptions? = ...): #A1 // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.request|request(io.modelcontextprotocol.kotlin.sdk.types.Request;io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions?){0§<io.modelcontextprotocol.kotlin.sdk.types.RequestResult>}[0]
+    final suspend fun answerInputRequest(io.modelcontextprotocol.kotlin.sdk.types/RequestId, io.modelcontextprotocol.kotlin.sdk.types/InputRequest): io.modelcontextprotocol.kotlin.sdk.types/InputResponse // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.answerInputRequest|answerInputRequest(io.modelcontextprotocol.kotlin.sdk.types.RequestId;io.modelcontextprotocol.kotlin.sdk.types.InputRequest){}[0]
     final suspend fun close() // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.close|close(){}[0]
     final suspend fun notification(io.modelcontextprotocol.kotlin.sdk.types/Notification, io.modelcontextprotocol.kotlin.sdk.types/RequestId? = ...) // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.notification|notification(io.modelcontextprotocol.kotlin.sdk.types.Notification;io.modelcontextprotocol.kotlin.sdk.types.RequestId?){}[0]
     open fun <#A1: io.modelcontextprotocol.kotlin.sdk.types/Request> wrapRequestHandler(io.modelcontextprotocol.kotlin.sdk.types/Method, kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?>): kotlin.coroutines/SuspendFunction2<#A1, io.modelcontextprotocol.kotlin.sdk.shared/RequestHandlerExtra, io.modelcontextprotocol.kotlin.sdk.types/RequestResult?> // io.modelcontextprotocol.kotlin.sdk.shared/Protocol.wrapRequestHandler|wrapRequestHandler(io.modelcontextprotocol.kotlin.sdk.types.Method;kotlin.coroutines.SuspendFunction2<0:0,io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra,io.modelcontextprotocol.kotlin.sdk.types.RequestResult?>){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>}[0]
@@ -1129,23 +1152,29 @@ final class io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestBuilder : io
     final fun build(): io.modelcontextprotocol.kotlin.sdk.types/CallToolRequest // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestBuilder.build|build(){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams|null[0]
-    constructor <init>(kotlin/String, kotlinx.serialization.json/JsonObject? = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.<init>|<init>(kotlin.String;kotlinx.serialization.json.JsonObject?;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams : io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams { // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams|null[0]
+    constructor <init>(kotlin/String, kotlinx.serialization.json/JsonObject? = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.<init>|<init>(kotlin.String;kotlinx.serialization.json.JsonObject?;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
 
     final val arguments // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.arguments|{}arguments[0]
         final fun <get-arguments>(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.arguments.<get-arguments>|<get-arguments>(){}[0]
+    final val inputResponses // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.inputResponses|{}inputResponses[0]
+        final fun <get-inputResponses>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.inputResponses.<get-inputResponses>|<get-inputResponses>(){}[0]
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.meta|{}meta[0]
         final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.meta.<get-meta>|<get-meta>(){}[0]
     final val name // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.name|{}name[0]
         final fun <get-name>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.name.<get-name>|<get-name>(){}[0]
+    final val requestState // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.requestState|{}requestState[0]
+        final fun <get-requestState>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.requestState.<get-requestState>|<get-requestState>(){}[0]
     final val task // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.task|{}task[0]
         final fun <get-task>(): io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.task.<get-task>|<get-task>(){}[0]
 
     final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component1|component1(){}[0]
     final fun component2(): kotlinx.serialization.json/JsonObject? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component2|component2(){}[0]
     final fun component3(): io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component3|component3(){}[0]
-    final fun component4(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component4|component4(){}[0]
-    final fun copy(kotlin/String = ..., kotlinx.serialization.json/JsonObject? = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.copy|copy(kotlin.String;kotlinx.serialization.json.JsonObject?;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun component4(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component5|component5(){}[0]
+    final fun component6(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlinx.serialization.json/JsonObject? = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.copy|copy(kotlin.String;kotlinx.serialization.json.JsonObject?;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/CallToolRequestParams.toString|toString(){}[0]
@@ -1792,7 +1821,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/CompleteResult : io.modelco
     }
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest : io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest : io.modelcontextprotocol.kotlin.sdk.types/InputRequest { // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequestParams){}[0]
 
     final val includeContext // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequest.includeContext|{}includeContext[0]
@@ -1928,7 +1957,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/CreateMessageRequestParams 
     }
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult : io.modelcontextprotocol.kotlin.sdk.types/ClientResult { // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult : io.modelcontextprotocol.kotlin.sdk.types/InputResponse { // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/Role, io.modelcontextprotocol.kotlin.sdk.types/SamplingMessageContent, kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/StopReason? = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.Role;io.modelcontextprotocol.kotlin.sdk.types.SamplingMessageContent;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.StopReason?;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/Role, kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/SamplingMessageContent>, kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/StopReason? = ..., kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/CreateMessageResult.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.Role;kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.SamplingMessageContent>;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.StopReason?;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
 
@@ -2175,7 +2204,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/DoubleSchema : io.modelcont
     }
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest : io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest : io.modelcontextprotocol.kotlin.sdk.types/InputRequest { // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestParams) // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestParams){}[0]
 
     final val message // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequest.message|{}message[0]
@@ -2259,10 +2288,10 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestFormParams : i
 }
 
 final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams : io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestParams { // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
 
     final val elicitationId // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.elicitationId|{}elicitationId[0]
-        final fun <get-elicitationId>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.elicitationId.<get-elicitationId>|<get-elicitationId>(){}[0]
+        final fun <get-elicitationId>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.elicitationId.<get-elicitationId>|<get-elicitationId>(){}[0]
     final val message // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.message|{}message[0]
         final fun <get-message>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.message.<get-message>|<get-message>(){}[0]
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.meta|{}meta[0]
@@ -2275,11 +2304,11 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams : io
         final fun <get-url>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.url.<get-url>|<get-url>(){}[0]
 
     final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component1|component1(){}[0]
-    final fun component2(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component2|component2(){}[0]
+    final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component2|component2(){}[0]
     final fun component3(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component3|component3(){}[0]
     final fun component4(): io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component4|component4(){}[0]
     final fun component5(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.component5|component5(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.copy|copy(kotlin.String;kotlin.String;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/TaskMetadata? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.copy|copy(kotlin.String;kotlin.String?;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.TaskMetadata?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestURLParams.toString|toString(){}[0]
@@ -2310,7 +2339,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestedSchemaBuilde
     final fun properties(kotlinx.serialization.json/JsonObject) // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestedSchemaBuilder.properties|properties(kotlinx.serialization.json.JsonObject){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/ElicitResult : io.modelcontextprotocol.kotlin.sdk.types/ClientResult { // io.modelcontextprotocol.kotlin.sdk.types/ElicitResult|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/ElicitResult : io.modelcontextprotocol.kotlin.sdk.types/InputResponse { // io.modelcontextprotocol.kotlin.sdk.types/ElicitResult|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/ElicitResult.Action, kotlinx.serialization.json/JsonObject? = ..., kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ElicitResult.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.ElicitResult.Action;kotlinx.serialization.json.JsonObject?;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
 
     final val action // io.modelcontextprotocol.kotlin.sdk.types/ElicitResult.action|{}action[0]
@@ -2578,20 +2607,26 @@ final class io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestBuilder : i
     final fun build(): io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequest // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestBuilder.build|build(){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams|null[0]
-    constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams : io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams { // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
 
     final val arguments // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.arguments|{}arguments[0]
         final fun <get-arguments>(): kotlin.collections/Map<kotlin/String, kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.arguments.<get-arguments>|<get-arguments>(){}[0]
+    final val inputResponses // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.inputResponses|{}inputResponses[0]
+        final fun <get-inputResponses>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.inputResponses.<get-inputResponses>|<get-inputResponses>(){}[0]
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.meta|{}meta[0]
         final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.meta.<get-meta>|<get-meta>(){}[0]
     final val name // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.name|{}name[0]
         final fun <get-name>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.name.<get-name>|<get-name>(){}[0]
+    final val requestState // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.requestState|{}requestState[0]
+        final fun <get-requestState>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.requestState.<get-requestState>|<get-requestState>(){}[0]
 
     final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component1|component1(){}[0]
     final fun component2(): kotlin.collections/Map<kotlin/String, kotlin/String>? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component2|component2(){}[0]
-    final fun component3(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.copy|copy(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun component3(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component4|component4(){}[0]
+    final fun component5(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.copy|copy(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/GetPromptRequestParams.toString|toString(){}[0]
@@ -3217,6 +3252,42 @@ final class io.modelcontextprotocol.kotlin.sdk.types/InitializedNotification : i
     }
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult : io.modelcontextprotocol.kotlin.sdk.types/ServerResult { // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult|null[0]
+    constructor <init>(kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputRequest>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.<init>|<init>(kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputRequest>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+
+    final val inputRequests // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.inputRequests|{}inputRequests[0]
+        final fun <get-inputRequests>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputRequest>? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.inputRequests.<get-inputRequests>|<get-inputRequests>(){}[0]
+    final val meta // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.meta|{}meta[0]
+        final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.meta.<get-meta>|<get-meta>(){}[0]
+    final val requestState // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.requestState|{}requestState[0]
+        final fun <get-requestState>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.requestState.<get-requestState>|<get-requestState>(){}[0]
+    final val resultType // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.resultType|{}resultType[0]
+        final fun <get-resultType>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.resultType.<get-resultType>|<get-resultType>(){}[0]
+
+    final fun component1(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputRequest>? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.component2|component2(){}[0]
+    final fun component3(): io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.component3|component3(){}[0]
+    final fun copy(kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputRequest>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.copy|copy(kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputRequest>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult> { // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer|null[0]
+        final val descriptor // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult) // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;io.modelcontextprotocol.kotlin.sdk.types.InputRequiredResult){}[0]
+    }
+
+    final object Companion { // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.Companion|null[0]
+        final val $childSerializers // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult> // io.modelcontextprotocol.kotlin.sdk.types/InputRequiredResult.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.types/IntegerSchema : io.modelcontextprotocol.kotlin.sdk.types/NumberSchemaDefinition { // io.modelcontextprotocol.kotlin.sdk.types/IntegerSchema|null[0]
     constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin/Int? = ..., kotlin/Int? = ..., kotlin/Int? = ...) // io.modelcontextprotocol.kotlin.sdk.types/IntegerSchema.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.Int?;kotlin.Int?;kotlin.Int?){}[0]
 
@@ -3659,7 +3730,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ListResourcesResult : io.mo
     }
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest : io.modelcontextprotocol.kotlin.sdk.types/ServerRequest { // io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest : io.modelcontextprotocol.kotlin.sdk.types/InputRequest { // io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest|null[0]
     constructor <init>(io.modelcontextprotocol.kotlin.sdk.types/BaseRequestParams? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest.<init>|<init>(io.modelcontextprotocol.kotlin.sdk.types.BaseRequestParams?){}[0]
 
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest.meta|{}meta[0]
@@ -3695,7 +3766,7 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequestBuilder : i
     final fun build(): io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequest // io.modelcontextprotocol.kotlin.sdk.types/ListRootsRequestBuilder.build|build(){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult : io.modelcontextprotocol.kotlin.sdk.types/ClientResult { // io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult|null[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult : io.modelcontextprotocol.kotlin.sdk.types/InputResponse { // io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult|null[0]
     constructor <init>(kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.types/Root>, kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/ResultMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult.<init>|<init>(kotlin.collections.List<io.modelcontextprotocol.kotlin.sdk.types.Root>;kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.ResultMeta?){}[0]
 
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/ListRootsResult.meta|{}meta[0]
@@ -4625,17 +4696,23 @@ final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestBuilder 
     final fun build(): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequest // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestBuilder.build|build(){}[0]
 }
 
-final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams : io.modelcontextprotocol.kotlin.sdk.types/RequestParams { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams|null[0]
-    constructor <init>(kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.<init>|<init>(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+final class io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams : io.modelcontextprotocol.kotlin.sdk.types/InputResponseRequestParams { // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...) // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
 
+    final val inputResponses // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.inputResponses|{}inputResponses[0]
+        final fun <get-inputResponses>(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.inputResponses.<get-inputResponses>|<get-inputResponses>(){}[0]
     final val meta // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.meta|{}meta[0]
         final fun <get-meta>(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.meta.<get-meta>|<get-meta>(){}[0]
+    final val requestState // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.requestState|{}requestState[0]
+        final fun <get-requestState>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.requestState.<get-requestState>|<get-requestState>(){}[0]
     final val uri // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.uri|{}uri[0]
         final fun <get-uri>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.uri.<get-uri>|<get-uri>(){}[0]
 
     final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.component1|component1(){}[0]
-    final fun component2(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.copy|copy(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
+    final fun component2(): kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.component3|component3(){}[0]
+    final fun component4(): io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>? = ..., kotlin/String? = ..., io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.copy|copy(kotlin.String;kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/ReadResourceRequestParams.toString|toString(){}[0]
@@ -6880,6 +6957,7 @@ final fun (io.modelcontextprotocol.kotlin.sdk.types/SamplingMessageBuilder).io.m
 final fun (io.modelcontextprotocol.kotlin.sdk.types/SamplingMessageBuilder).io.modelcontextprotocol.kotlin.sdk.types/userText(kotlin/Function1<io.modelcontextprotocol.kotlin.sdk.types/TextContentBuilder, kotlin/Unit>) // io.modelcontextprotocol.kotlin.sdk.types/userText|userText@io.modelcontextprotocol.kotlin.sdk.types.SamplingMessageBuilder(kotlin.Function1<io.modelcontextprotocol.kotlin.sdk.types.TextContentBuilder,kotlin.Unit>){}[0]
 final fun (kotlin.collections/Map<kotlin/String, kotlin/Any?>).io.modelcontextprotocol.kotlin.sdk.types/toJson(): kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonElement> // io.modelcontextprotocol.kotlin.sdk.types/toJson|toJson@kotlin.collections.Map<kotlin.String,kotlin.Any?>(){}[0]
 final fun (kotlin/String).io.modelcontextprotocol.kotlin.sdk.types/encodeMcpHeaderValue(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.types/encodeMcpHeaderValue|encodeMcpHeaderValue@kotlin.String(){}[0]
+final fun <#A: io.modelcontextprotocol.kotlin.sdk.types/Request> (#A).io.modelcontextprotocol.kotlin.sdk.types/withInput(kotlin.collections/Map<kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/InputResponse>?, kotlin/String?): #A // io.modelcontextprotocol.kotlin.sdk.types/withInput|withInput@0:0(kotlin.collections.Map<kotlin.String,io.modelcontextprotocol.kotlin.sdk.types.InputResponse>?;kotlin.String?){0§<io.modelcontextprotocol.kotlin.sdk.types.Request>}[0]
 final fun io.modelcontextprotocol.kotlin.sdk.shared/serializeMessage(io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage): kotlin/String // io.modelcontextprotocol.kotlin.sdk.shared/serializeMessage|serializeMessage(io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage){}[0]
 final fun io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestParams(kotlin/String, io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestParams.RequestedSchema, io.modelcontextprotocol.kotlin.sdk.types/RequestMeta? = ...): io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestFormParams // io.modelcontextprotocol.kotlin.sdk.types/ElicitRequestParams|ElicitRequestParams(kotlin.String;io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestParams.RequestedSchema;io.modelcontextprotocol.kotlin.sdk.types.RequestMeta?){}[0]
 final fun io.modelcontextprotocol.kotlin.sdk.types/ProgressToken(kotlin/Long): io.modelcontextprotocol.kotlin.sdk.types/RequestId // io.modelcontextprotocol.kotlin.sdk.types/ProgressToken|ProgressToken(kotlin.Long){}[0]
