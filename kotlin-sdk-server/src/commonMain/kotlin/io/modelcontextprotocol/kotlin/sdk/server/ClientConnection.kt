@@ -211,14 +211,6 @@ public interface ClientConnection {
     public suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification)
 }
 
-internal class RequestClientConnection(session: ServerSession, extra: RequestHandlerExtra) :
-    ClientConnection by session.clientConnection {
-
-    override val clientCapabilities: ClientCapabilities = extra.clientCapabilities
-
-    override val clientInfo: Implementation? = extra.clientInfo
-}
-
 @OptIn(ExperimentalMcpApi::class)
 internal class ClientConnectionImpl(private val session: ServerSession) : ClientConnection {
 
