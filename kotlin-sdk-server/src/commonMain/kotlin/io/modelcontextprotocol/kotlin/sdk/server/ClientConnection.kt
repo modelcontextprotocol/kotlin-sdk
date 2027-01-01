@@ -16,6 +16,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ElicitResult
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
+import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.IncludeContext
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
@@ -52,6 +53,10 @@ public interface ClientConnection {
      * Has no inherent meaning.
      */
     public val sessionId: String
+
+    public val clientCapabilities: ClientCapabilities
+
+    public val clientInfo: Implementation?
 
     /**
      * Sends a server-side notification to the client.
@@ -210,6 +215,10 @@ public interface ClientConnection {
 internal class ClientConnectionImpl(private val session: ServerSession) : ClientConnection {
 
     override val sessionId: String get() = session.sessionId
+
+    override val clientCapabilities: ClientCapabilities get() = session.clientCapabilities ?: ClientCapabilities()
+
+    override val clientInfo: Implementation? get() = session.clientVersion
 
     private suspend fun <T : RequestResult> request(request: Request, options: RequestOptions? = null): T {
         logger.trace { "Sending request to client for session $sessionId: $request" }

@@ -25,7 +25,7 @@ Planned before 1.0:
 
 - MCP 2026-07-28: the stateless protocol, `server/discover`, `subscriptions/listen`, cache hints, and multi round-trip
   requests for roots, sampling and elicitation.
-- A handler context based on context parameters, and suspending callbacks.
+- A handler context and suspending callbacks.
 - A smaller, reviewed public API and cleaned-up protocol types.
 - Ktor integration in separate client and server modules. Core, client and server will no longer depend on Ktor.
 - Extension negotiation, and the Skills, Tasks and MCP Apps extensions.

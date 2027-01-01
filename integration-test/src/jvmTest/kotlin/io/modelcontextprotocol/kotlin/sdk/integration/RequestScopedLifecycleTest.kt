@@ -70,8 +70,10 @@ class RequestScopedLifecycleTest {
     @Test
     fun `a request-scoped request carries the client identity and capabilities to the handler`() = runBlocking {
         val seen = CompletableDeferred<RequestHandlerExtra>()
+        val connection = CompletableDeferred<ClientConnection>()
         val client = connect(VersionNegotiationMode.Auto) { request ->
             request.params.name shouldBe "echo"
+            connection.complete(this)
             seen.complete(checkNotNull(currentRequestHandlerExtra()))
             ok()
         }
@@ -83,6 +85,8 @@ class RequestScopedLifecycleTest {
         extra.protocolVersion shouldBe LATEST_MODERN_VERSION
         extra.clientCapabilities shouldBe clientCapabilities
         extra.clientInfo shouldBe clientInfo
+        connection.await().clientCapabilities shouldBe clientCapabilities
+        connection.await().clientInfo shouldBe clientInfo
         client.close()
     }
 
