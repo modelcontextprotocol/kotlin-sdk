@@ -844,17 +844,15 @@ server. Keep root lists user-controlled and revoke entries that are no longer au
 #### Sampling
 
 Sampling lets the server ask the client to call its preferred LLM. Declare the `sampling` capability (and
-`sampling.tools` if you allow tool-enabled sampling), and handle `sampling/createMessage`. Keep a human in the loop for
-approvals.
+`sampling.tools` if you allow tool-enabled sampling), and answer requests with `setSamplingHandler`. Keep a human in the
+loop for approvals.
 
 <!--- INCLUDE
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
-import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.serialization.json.buildJsonObject
@@ -872,7 +870,7 @@ val client = Client(
     ),
 )
 
-client.setRequestHandler<CreateMessageRequest>(Method.Defined.SamplingCreateMessage) { request, _ ->
+client.setSamplingHandler { request ->
     val content = request.messages.lastOrNull()?.content?.firstOrNull()
     val prompt = if (content is TextContent) content.text else "your topic"
     CreateMessageResult(

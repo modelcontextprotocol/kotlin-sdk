@@ -18,6 +18,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CompleteRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CompleteResult
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
+import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageResult
 import io.modelcontextprotocol.kotlin.sdk.types.DiscoverRequest
 import io.modelcontextprotocol.kotlin.sdk.types.DiscoverRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.DiscoverResult
@@ -1095,6 +1096,18 @@ public open class Client(private val clientInfo: Implementation, options: Client
      */
     public suspend fun sendRootsListChanged() {
         notification(RootsListChangedNotification())
+    }
+
+    /**
+     * Sets the handler that answers the server's sampling requests.
+     *
+     * @param handler The sampling handler. To reject a request, throw an [McpException].
+     * @throws IllegalStateException if the client does not support sampling.
+     */
+    public fun setSamplingHandler(handler: suspend (CreateMessageRequest) -> CreateMessageResult) {
+        setRequestHandler<CreateMessageRequest>(Method.Defined.SamplingCreateMessage) { request, _ ->
+            handler(request)
+        }
     }
 
     /**

@@ -15,7 +15,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.IncludeContext
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
-import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.MissingRequiredClientCapabilityData
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.Role
@@ -77,6 +76,19 @@ class SamplingTest {
     /** The capabilities a [RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY] error reports as missing. */
     private fun McpException.missingCapabilities(): ClientCapabilities =
         McpJson.decodeFromJsonElement<MissingRequiredClientCapabilityData>(checkNotNull(data)).requiredCapabilities
+
+    @Test
+    fun `client should reject undeclared sampling tools before calling the handler`(): Unit = runBlocking {
+        val (server, sessionId) = connectSamplingClient { error("Unexpected sampling handler call") }
+        val request = CreateMessageRequest(minimalParams.copy(tools = listOf(weatherTool)))
+
+        // Bypass the server-side capability check in createMessage.
+        val error = shouldThrow<McpException> {
+            server.sessions.getValue(sessionId).request<CreateMessageResult>(request)
+        }
+
+        error.code shouldBe RPCError.ErrorCode.INVALID_PARAMS
+    }
 
     @Test
     fun `includeContext should be sent even without sampling context capability`(): Unit = runBlocking {
@@ -161,15 +173,13 @@ class SamplingTest {
     /** Connects a sampling client to a new [Server] and returns the server with the client's session id. */
     private suspend fun connectSamplingClient(
         clientCapabilities: ClientCapabilities = ClientCapabilities(sampling = ClientCapabilities.Sampling()),
-        samplingHandler: (CreateMessageRequest) -> CreateMessageResult = {
+        samplingHandler: suspend (CreateMessageRequest) -> CreateMessageResult = {
             CreateMessageResult(role = Role.Assistant, content = TextContent("ok"), model = "m")
         },
     ): Pair<Server, String> {
         val server = Server(Implementation(name = "srv", version = "1.0"), ServerOptions(ServerCapabilities()))
         val client = Client(Implementation(name = "cli", version = "1.0"), ClientOptions(clientCapabilities))
-        client.setRequestHandler<CreateMessageRequest>(Method.Defined.SamplingCreateMessage) { request, _ ->
-            samplingHandler(request)
-        }
+        client.setSamplingHandler(samplingHandler)
         return server to connect(server, client).sessionId
     }
 }
