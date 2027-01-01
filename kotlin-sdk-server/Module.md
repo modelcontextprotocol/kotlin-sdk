@@ -117,8 +117,7 @@ fun Application.module() {
 
 ## Lifecycle and diagnostics
 
-- Sessions emit callbacks via `onConnect` and `onClose`. Deprecated `onInitialized` exists for backward compatibility;
-  prefer session-level hooks.
+- `Server.onConnect` receives each new `ServerSession`, which has its own `onInitialized` and `onClose` callbacks.
 - The server enforces declared capabilities; attempting to register an unsupported feature throws with a descriptive
   message.
 - Logging uses `KotlinLogging`; avoid logging secrets. To inspect traffic, run the server with DEBUG level enabled.
