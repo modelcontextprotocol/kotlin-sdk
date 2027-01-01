@@ -167,7 +167,6 @@ class ResponseCacheTest {
             Method.Defined.NotificationsResourcesListChanged,
         ) {
             announced.complete(Unit)
-            CompletableDeferred(Unit)
         }
 
         val directory = ReadResourceDirectoryRequest(ReadResourceDirectoryRequestParams("skill://refunds"))
@@ -454,7 +453,6 @@ class ResponseCacheTest {
         val announced = CompletableDeferred<Unit>()
         setNotificationHandler<ToolListChangedNotification>(Method.Defined.NotificationsToolsListChanged) {
             announced.complete(Unit)
-            CompletableDeferred(Unit)
         }
         return announced
     }

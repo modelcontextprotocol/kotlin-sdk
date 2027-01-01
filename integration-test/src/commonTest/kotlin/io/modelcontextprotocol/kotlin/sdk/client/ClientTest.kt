@@ -235,7 +235,6 @@ class ClientTest {
         val received = CompletableDeferred<Unit>()
         session.setNotificationHandler<RootsListChangedNotification>(Method.Defined.NotificationsRootsListChanged) {
             received.complete(Unit)
-            CompletableDeferred(Unit)
         }
 
         client.sendRootsListChanged()

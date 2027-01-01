@@ -6,7 +6,6 @@ import io.kotest.matchers.shouldBe
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.Notification
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -24,7 +23,6 @@ class ServerListChangedNotificationTest {
                 val notifications = AtomicInteger()
                 client.setNotificationHandler<Notification>(kind.listChangedMethod) {
                     notifications.incrementAndGet()
-                    CompletableDeferred(Unit)
                 }
                 connect(server, client)
 

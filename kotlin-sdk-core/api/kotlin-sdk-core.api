@@ -76,6 +76,7 @@ public abstract class io/modelcontextprotocol/kotlin/sdk/shared/Protocol {
 	public final fun getTransport ()Lio/modelcontextprotocol/kotlin/sdk/shared/Transport;
 	public final fun notification (Lio/modelcontextprotocol/kotlin/sdk/types/Notification;Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun notification$default (Lio/modelcontextprotocol/kotlin/sdk/shared/Protocol;Lio/modelcontextprotocol/kotlin/sdk/types/Notification;Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	protected fun notificationHandlerFor (Ljava/lang/String;)Lkotlin/jvm/functions/Function2;
 	public fun onClose ()V
 	public fun onError (Ljava/lang/Throwable;)V
 	protected fun onInitializedNotification ()V
@@ -86,9 +87,8 @@ public abstract class io/modelcontextprotocol/kotlin/sdk/shared/Protocol {
 	public static synthetic fun request$default (Lio/modelcontextprotocol/kotlin/sdk/shared/Protocol;Lio/modelcontextprotocol/kotlin/sdk/types/Request;Lio/modelcontextprotocol/kotlin/sdk/shared/RequestOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun setFallbackNotificationHandler (Lkotlin/jvm/functions/Function2;)V
 	public final fun setFallbackRequestHandler (Lkotlin/jvm/functions/Function3;)V
-	public final fun setNotificationHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function1;)V
+	public final fun setNotificationHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function2;)V
 	public final fun setRequestHandlerInternal (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function3;)V
-	protected final fun setSuspendNotificationHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function2;)V
 	public fun toString ()Ljava/lang/String;
 	protected fun wrapRequestHandler (Lio/modelcontextprotocol/kotlin/sdk/types/Method;Lkotlin/jvm/functions/Function3;)Lkotlin/jvm/functions/Function3;
 }
@@ -2878,6 +2878,7 @@ public final class io/modelcontextprotocol/kotlin/sdk/types/JsonRpcKt {
 	public static final field JSONRPC_VERSION Ljava/lang/String;
 	public static final fun RequestId (J)Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;
 	public static final fun RequestId (Ljava/lang/String;)Lio/modelcontextprotocol/kotlin/sdk/types/RequestId;
+	public static final fun fromJSON (Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCNotification;)Lio/modelcontextprotocol/kotlin/sdk/types/Notification;
 	public static final fun fromJSON (Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCRequest;)Lio/modelcontextprotocol/kotlin/sdk/types/Request;
 	public static final fun toJSON (Lio/modelcontextprotocol/kotlin/sdk/types/Notification;)Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCNotification;
 	public static final fun toJSON (Lio/modelcontextprotocol/kotlin/sdk/types/Request;)Lio/modelcontextprotocol/kotlin/sdk/types/JSONRPCRequest;

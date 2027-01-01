@@ -1149,7 +1149,6 @@ public open class Client(private val clientInfo: Implementation, options: Client
      * @param handler Invoked with each completion notification.
      * @throws IllegalStateException if the client does not support url-mode elicitation.
      */
-    @OptIn(InternalMcpApi::class)
     public fun setElicitationCompleteHandler(handler: suspend (ElicitationCompleteNotification) -> Unit) {
         check(capabilities.elicitation.supportsUrl) {
             logger.error {
@@ -1159,7 +1158,7 @@ public open class Client(private val clientInfo: Implementation, options: Client
         }
         logger.info { "Setting the elicitation-complete handler" }
 
-        setSuspendNotificationHandler(Method.Defined.NotificationsElicitationComplete, handler)
+        setNotificationHandler(Method.Defined.NotificationsElicitationComplete, handler)
     }
 
     // --- Internal Handlers ---

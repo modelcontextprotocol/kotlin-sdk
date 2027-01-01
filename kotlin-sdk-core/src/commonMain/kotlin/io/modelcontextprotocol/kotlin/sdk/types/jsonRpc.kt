@@ -2,6 +2,7 @@
 
 package io.modelcontextprotocol.kotlin.sdk.types
 
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -97,7 +98,8 @@ public fun Notification.toJSON(): JSONRPCNotification = JSONRPCNotification(
  *
  * @return The decoded [Notification].
  */
-internal fun JSONRPCNotification.fromJSON(): Notification =
+@InternalMcpApi
+public fun JSONRPCNotification.fromJSON(): Notification =
     McpJson.decodeFromJsonElement<Notification>(McpJson.encodeToJsonElement(this))
 
 /**

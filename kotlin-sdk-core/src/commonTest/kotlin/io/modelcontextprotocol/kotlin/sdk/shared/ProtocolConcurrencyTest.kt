@@ -98,7 +98,6 @@ class ProtocolConcurrencyTest {
         var userHandlerCalled = false
         protocol.setNotificationHandler<InitializedNotification>(Method.Defined.NotificationsInitialized) {
             userHandlerCalled = true
-            COMPLETED
         }
 
         transport.deliver(JSONRPCNotification(method = Method.Defined.NotificationsInitialized.value))
@@ -349,6 +348,21 @@ class ProtocolConcurrencyTest {
         peerReads.complete(Unit)
         advanceUntilIdle()
         responsesOn(transport) shouldHaveSize 3
+    }
+
+    @Test
+    fun `repeated initialized notifications stay within maxConcurrentHandlers`() = runTest {
+        val (protocol, transport) = connected(maxConcurrentHandlers = 2)
+        var entered = 0
+        protocol.setNotificationHandler<InitializedNotification>(Method.Defined.NotificationsInitialized) {
+            entered += 1
+            awaitCancellation()
+        }
+
+        repeat(3) { transport.deliver(JSONRPCNotification(method = Method.Defined.NotificationsInitialized.value)) }
+        runCurrent()
+
+        entered shouldBe 2
     }
 
     @Test

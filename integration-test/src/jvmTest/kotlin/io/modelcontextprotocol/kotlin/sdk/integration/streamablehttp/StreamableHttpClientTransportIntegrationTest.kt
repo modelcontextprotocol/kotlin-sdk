@@ -90,7 +90,6 @@ class StreamableHttpClientTransportIntegrationTest {
             configure = {
                 setNotificationHandler<LoggingMessageNotification>(Method.Defined.NotificationsMessage) {
                     received.trySend(it.params.data.jsonPrimitive.content)
-                    CompletableDeferred(Unit)
                 }
             },
         ) {
@@ -196,7 +195,6 @@ class StreamableHttpClientTransportIntegrationTest {
             configure = {
                 setNotificationHandler<LoggingMessageNotification>(Method.Defined.NotificationsMessage) {
                     received.trySend(it.params.data.jsonPrimitive.content)
-                    CompletableDeferred(Unit)
                 }
             },
         ) { client ->
