@@ -562,7 +562,9 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             return
         }
         val bypass = request.method in CONTROL_METHODS
-        if (!bypass && !tryAdmit(connection)) {
+        if (bypass) {
+            connection.controlRequestSemaphore.acquire()
+        } else if (!tryAdmit(connection)) {
             rejectOverloadedRequest(connection, request)
             return
         }
@@ -581,7 +583,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                     }
                 }
             } finally {
-                if (!bypass) connection.inFlightCount.decrementAndGet()
+                if (bypass) connection.controlRequestSemaphore.release() else connection.inFlightCount.decrementAndGet()
             }
         }
     }
@@ -1341,6 +1343,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
 
         /** Admission tier: launched-but-not-completed handler jobs (running + parked). */
         val inFlightCount = atomic(0)
+
+        val controlRequestSemaphore = Semaphore(maxInFlightHandlers)
 
         /** In-flight request handler jobs, for `notifications/cancelled`. */
         val inFlightRequestJobs: AtomicRef<PersistentMap<RequestId, Job>> = atomic(persistentMapOf())
