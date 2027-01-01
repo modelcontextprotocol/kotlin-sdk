@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
+import io.ktor.client.request.url
 import io.ktor.http.HttpHeaders
 import io.ktor.websocket.WebSocketSession
 import io.modelcontextprotocol.kotlin.sdk.shared.MCP_SUBPROTOCOL
@@ -26,13 +27,9 @@ public class WebSocketClientTransport(
     override suspend fun initializeSession() {
         logger.debug { "Websocket session initialization started..." }
 
-        session = urlString?.let { url ->
-            client.webSocketSession(url) {
-                requestBuilder()
-
-                header(HttpHeaders.SecWebSocketProtocol, MCP_SUBPROTOCOL)
-            }
-        } ?: client.webSocketSession {
+        session = client.webSocketSession {
+            urlString?.let { url(it) }
+            followRedirectsWithinOrigin(client)
             requestBuilder()
 
             header(HttpHeaders.SecWebSocketProtocol, MCP_SUBPROTOCOL)

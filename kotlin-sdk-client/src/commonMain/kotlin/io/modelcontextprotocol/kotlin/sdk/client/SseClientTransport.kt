@@ -8,12 +8,12 @@ import io.ktor.client.plugins.sse.sseSession
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.append
-import io.ktor.http.hostWithPortIfSpecified
 import io.ktor.http.isSuccess
 import io.ktor.http.parseUrl
 import io.ktor.http.protocolWithAuthority
@@ -65,26 +65,10 @@ public class SseClientTransport(
     private var job: Job? = null
 
     override suspend fun initialize() {
-        session = urlString?.let {
-            client.sseSession(
-                urlString = it,
-                reconnectionTime = reconnectionTime,
-                block = requestBuilder,
-            )
-        } ?: client.sseSession(
-            reconnectionTime = reconnectionTime,
-            block = requestBuilder,
-        )
-
-        // Endpoints are validated against the origin of the SSE request, so that request must not
-        // have been redirected away from the origin the transport was configured with.
-        val requestedUrl = urlString?.let(::parseUrl)
-        val connectionUrl = session.call.request.url
-        if (requestedUrl != null) {
-            check(requestedUrl.hasSameOrigin(connectionUrl)) {
-                "SSE request to ${requestedUrl.safeOrigin} was redirected to a different origin " +
-                    connectionUrl.safeOrigin
-            }
+        session = client.sseSession(reconnectionTime = reconnectionTime) {
+            urlString?.let { url(it) }
+            followRedirectsWithinOrigin(client)
+            requestBuilder()
         }
 
         scope = CoroutineScope(session.coroutineContext + SupervisorJob())
@@ -102,6 +86,7 @@ public class SseClientTransport(
         check(endpoint.isCompleted) { "Not connected!" }
 
         val response = client.post(endpoint.getCompleted()) {
+            followRedirectsWithinOrigin(client)
             requestBuilder()
             headers.append(HttpHeaders.ContentType, ContentType.Application.Json)
             setBody(McpJson.encodeToString(message))
@@ -190,10 +175,6 @@ public class SseClientTransport(
  */
 private fun Url.hasSameOrigin(other: Url): Boolean =
     protocol.name == other.protocol.name && host.equals(other.host, ignoreCase = true) && port == other.port
-
-/** Scheme, host and non-default port, without user info, so it is safe to put into error messages. */
-private val Url.safeOrigin: String
-    get() = "${protocol.name}://$hostWithPortIfSpecified"
 
 /**
  * Resolves [reference] from an `endpoint` event against this SSE request URL.

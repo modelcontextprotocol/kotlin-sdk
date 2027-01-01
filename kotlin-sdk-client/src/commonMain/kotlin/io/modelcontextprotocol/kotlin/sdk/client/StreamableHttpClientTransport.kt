@@ -201,6 +201,7 @@ public class StreamableHttpClientTransport(
 
         val jsonBody = McpJson.encodeToString(message)
         val response = client.post(url) {
+            followRedirectsWithinOrigin(client)
             applyCommonHeaders(this)
             applyStandardPostHeaders(this, message)
             headers.append(HttpHeaders.Accept, "${ContentType.Application.Json}, ${ContentType.Text.EventStream}")
@@ -308,6 +309,7 @@ public class StreamableHttpClientTransport(
         if (sessionId == null) return
         logger.debug { "Terminating session: $sessionId" }
         val response = client.delete(url) {
+            followRedirectsWithinOrigin(client)
             applyCommonHeaders(this)
             requestBuilder()
         }
@@ -419,6 +421,7 @@ public class StreamableHttpClientTransport(
         return try {
             val session = client.sseSession(urlString = url, showRetryEvents = true) {
                 method = HttpMethod.Get
+                followRedirectsWithinOrigin(client)
                 applyCommonHeaders(this)
                 accept(ContentType.Application.Json)
                 lastEventId?.let { headers.append(MCP_RESUMPTION_TOKEN_HEADER, it) }
@@ -450,15 +453,18 @@ public class StreamableHttpClientTransport(
         return delay.coerceAtMost(reconnectionOptions.maxReconnectionDelay)
     }
 
-    /**
-     * Checks if an SSE session error is non-retryable (404, 405, JSON-only).
-     * Returns `true` if non-retryable (should stop trying), `false` otherwise.
-     */
     private fun isNonRetryableSseError(e: SSEClientException): Boolean {
         val responseStatus = e.response?.status
         val responseContentType = e.response?.contentType()
 
         return when {
+            e.cause is RedirectNotFollowedException -> {
+                val error = StreamableHttpError(null, e.message)
+                logger.warn { error.message }
+                _onError(error)
+                true
+            }
+
             responseStatus == HttpStatusCode.NotFound && sessionId != null -> {
                 val error = StreamableHttpError(responseStatus.value, "Session $sessionId not found, stream disabled")
                 logger.warn { error.message }
