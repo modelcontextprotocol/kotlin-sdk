@@ -11,9 +11,11 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
@@ -66,6 +68,10 @@ public abstract class WebSocketMcpTransport : AbstractTransport() {
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: IOException) {
+                    invokeOnErrorCallback(e)
+                    session.cancel()
+                    return@launch
                 } catch (e: Exception) {
                     // The session is already failing (e.g. FrameTooBigException) and Ktor closes it.
                     invokeOnErrorCallback(e)
@@ -93,10 +99,9 @@ public abstract class WebSocketMcpTransport : AbstractTransport() {
         @OptIn(InternalCoroutinesApi::class)
         session.coroutineContext.job.invokeOnCompletion {
             if (it != null && it !is CancellationException) {
-                _onError.invoke(it)
-            } else {
-                invokeOnCloseCallback()
+                invokeOnErrorCallback(it)
             }
+            invokeOnCloseCallback()
         }
     }
 
