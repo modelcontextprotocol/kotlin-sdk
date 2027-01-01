@@ -81,6 +81,18 @@ class WebSocketMcpTransportTest {
         closed.await()
     }
 
+    @Test
+    fun `should close when the peer does not answer`() = runTest {
+        val transport = TestTransport(FakeWebSocketSession())
+        var closed = false
+        transport.onClose { closed = true }
+        transport.start()
+
+        transport.close()
+
+        closed shouldBe true
+    }
+
     private class TestTransport(override val session: WebSocketSession) : WebSocketMcpTransport() {
         override suspend fun initializeSession() = Unit
     }

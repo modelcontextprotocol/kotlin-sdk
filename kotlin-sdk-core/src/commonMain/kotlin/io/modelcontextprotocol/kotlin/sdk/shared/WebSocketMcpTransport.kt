@@ -12,18 +12,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** WebSocket subprotocol identifier for MCP connections. */
 public const val MCP_SUBPROTOCOL: String = "mcp"
 
 private val logger = KotlinLogging.logger {}
+
+private val CLOSE_TIMEOUT: Duration = 5.seconds
 
 /**
  * Abstract class representing a WebSocket transport for the Model Context Protocol (MCP).
@@ -120,7 +126,10 @@ public abstract class WebSocketMcpTransport : AbstractTransport() {
         }
 
         logger.debug { "Closing websocket session" }
-        session.close()
-        session.coroutineContext.job.join()
+        withTimeoutOrNull(CLOSE_TIMEOUT) {
+            session.close()
+            session.coroutineContext.job.join()
+        }
+        session.coroutineContext.job.cancelAndJoin()
     }
 }
