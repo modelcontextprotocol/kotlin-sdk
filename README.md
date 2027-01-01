@@ -40,9 +40,13 @@ standardized protocol interface.
     * [Completion](#completion)
     * [Logging](#logging)
     * [Pagination](#pagination)
+    * [Ping](#ping)
+    * [Progress notifications](#progress-notifications)
+    * [Cancellation](#cancellation)
   * [Client Features](#client-features)
     * [Roots](#roots)
     * [Sampling](#sampling)
+  * [Protocol version negotiation](#protocol-version-negotiation)
 * [Transports](#transports)
   * [STDIO Transport](#stdio-transport)
   * [Streamable HTTP Transport](#streamable-http-transport)
@@ -676,6 +680,11 @@ Logging lets the server stream structured log notifications to the client using 
 Declare the `logging` capability; clients can raise the minimum level with `logging/setLevel`, and the server emits
 `notifications/message` with severity, optional logger name, and JSON data.
 
+Clients set that minimum with `client.setLoggingLevel(level)`. The server installs the `logging/setLevel` handler only
+when it declared the `logging` capability, and rejects the request otherwise. The level is stored per connection:
+notifications at exactly that level or more severe are emitted, less severe ones are dropped. Until a client sets a
+level, everything is emitted.
+
 <!--- INCLUDE
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -729,6 +738,12 @@ session.sendLoggingMessage(
 <!--- KNIT example-server-util-logging-01.kt -->
 
 Keep logs free of sensitive data, and expect clients to surface them in their own UI.
+
+Under the request-scoped lifecycle (protocol `2026-07-28`, see [Protocol version negotiation](#protocol-version-negotiation))
+`logging/setLevel` does not apply. Instead, clients pass `ClientOptions(logLevel = ...)` and the level travels with each
+request: a request that carries no level gets no log notifications for the work it triggers, a level set by an earlier
+request never leaks into a later one, and a request that carries a level receives that severity and above while it is
+being handled.
 
 #### Pagination
 
@@ -796,6 +811,109 @@ session.setRequestHandler<ListResourcesRequest>(Method.Defined.ResourcesList) { 
 <!--- KNIT example-server-util-pagination-01.kt -->
 
 Include `nextCursor` only when more items remain an absent cursor ends pagination.
+
+#### Ping
+
+Both peers answer `ping` automatically with an empty result — there is no handler to register. Clients call
+`client.ping()` to check that the server is reachable; servers can check the other direction with `session.ping()`
+(or `server.ping(sessionId)`). A ping that goes unanswered fails when the request times out, so it doubles as a
+liveness probe for long-lived connections.
+
+#### Progress notifications
+
+Progress is opt-in per request. On the client, pass an `onProgress` callback in `RequestOptions` — for example
+`client.callTool(request, RequestOptions(onProgress = { progress -> /* progress, total, message */ }))`. The callback
+receives a `Progress` value (`progress`, optional `total`, optional `message`) for every `notifications/progress`
+the server sends for that call. Registering the callback also makes the SDK stamp a `progressToken` (the request id)
+into the request's `_meta`, which is how the server knows the client wants progress and where to send it.
+
+On the server, read the token from the handler's request metadata and emit notifications through the handler extra,
+which tags them with the request being handled so transports can route them onto that request's stream. Emit nothing
+when the token is absent — the client did not ask for progress:
+
+<!--- INCLUDE
+import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
+import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
+import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import kotlinx.io.asSink
+import kotlinx.io.asSource
+import kotlinx.io.buffered
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+suspend fun main() {
+-->
+
+```kotlin
+val server = Server(
+    serverInfo = Implementation("example-server", "1.0.0"),
+    options = ServerOptions(
+        capabilities = ServerCapabilities(
+            tools = ServerCapabilities.Tools(),
+        ),
+    ),
+)
+
+server.addTool(
+    name = "import-file",
+    description = "Imports a file and reports progress",
+    inputSchema = ToolSchema(
+        properties = buildJsonObject {
+            put("file", buildJsonObject { put("type", "string") })
+        },
+    ),
+) { _ ->
+    val extra = currentRequestHandlerExtra()
+    val token = extra?.meta?.progressToken
+    if (extra != null && token != null) {
+        listOf(0.25, 0.5, 1.0).forEach { progress ->
+            extra.sendNotification(
+                ProgressNotification(
+                    ProgressNotificationParams(
+                        progressToken = token,
+                        progress = progress,
+                        total = 1.0,
+                        message = "Importing…",
+                    ),
+                ),
+            )
+        }
+    }
+    CallToolResult(content = listOf(TextContent("Import complete")))
+}
+
+server.createSession(
+    StdioServerTransport(
+        input = System.`in`.asSource().buffered(),
+        output = System.out.asSink().buffered(),
+    ),
+)
+```
+
+<!--- SUFFIX
+}
+-->
+
+<!--- KNIT example-server-util-progress-01.kt -->
+
+The handler is unregistered as soon as the response is sent. Notifications carrying an unknown token are reported as
+errors, while progress for a locally cancelled request is ignored.
+
+#### Cancellation
+
+Cancelling the coroutine that awaits a request — or letting it time out — makes the SDK clean up locally and send a
+`notifications/cancelled` with the request id and the reason (the `initialize` request is the one exception: it is
+never cancelled on the wire). The peer cancels the in-flight handler job for that id, so the handler observes it as
+a `CancellationException`; let that exception propagate instead of swallowing it. Cancellation notifications for
+unknown or already-completed requests are ignored.
 
 ### Client Features
 
@@ -895,6 +1013,25 @@ use, omit `sampling.tools` from capabilities.
 [//]: # (TODO: add elicitation section)
 
 [//]: # (#### Elicitation)
+
+### Protocol version negotiation
+
+The SDK speaks two protocol lifecycles. The handshake revisions (`2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`)
+establish version, capabilities and identity once during `initialize`, and every later request on the connection
+inherits them. The request-scoped revision (`2026-07-28`) has no handshake: each request carries its own version,
+capabilities and identity in its `_meta` envelope.
+
+By default a client uses the handshake: it offers `2025-11-25` and, if the server counter-offers a version from the
+handshake list, settles on it — a server that returns anything else is rejected. A server follows the mirror rule:
+it accepts a requested handshake version from the supported list, and falls back to `2025-11-25` (logging a warning)
+when the client asked for something it does not speak. The negotiated version is returned in the `InitializeResult`;
+inside a handler, read it as `extra.protocolVersion`.
+
+To adopt the request-scoped lifecycle where a server offers it, set `ClientOptions(versionNegotiation =
+VersionNegotiationMode.Auto)` — the client probes with `server/discover` first and falls back to the handshake when
+the server does not offer it. `VersionNegotiationMode.Pin(version)` fixes one revision instead. A single server
+serves both lifecycles at once: handshake peers get the connection-scoped declarations from their `initialize`,
+while envelope peers are served from each request's own declarations.
 
 ## Transports
 
