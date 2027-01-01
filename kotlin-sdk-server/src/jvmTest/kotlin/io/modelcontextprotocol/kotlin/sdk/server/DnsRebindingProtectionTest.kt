@@ -16,12 +16,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.application.install
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.server.websocket.WebSockets
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -273,6 +275,22 @@ class DnsRebindingProtectionTest {
             contentType(ContentType.Application.Json)
         }
         response.shouldHaveStatus(HttpStatusCode.Forbidden)
+    }
+
+    @Test
+    fun `mcpWebSocket does not restrict other GET routes on its path`() = testApplication {
+        application {
+            install(WebSockets)
+            routing {
+                get("/ws") { call.respondText("ok") }
+                mcpWebSocket("/ws", block = { testServer() })
+            }
+        }
+
+        val response = client.get("/ws") {
+            header(HttpHeaders.Host, "myapp.com")
+        }
+        response.shouldHaveStatus(HttpStatusCode.OK)
     }
 
     // -- default Origin validation (secure-by-default for localhost) --
