@@ -9,12 +9,11 @@ internal fun mapPathToUrl(path: String): String {
     require(normalized.isNotBlank()) { "Path must not be empty" }
     require(".." !in normalized.split('/')) { "Path must not contain '..' segments" }
 
-    val lastSlash = normalized.lastIndexOf('/')
-    return if (lastSlash == -1) {
-        "$BASE_URL/_llms/$normalized.txt"
-    } else {
-        val dir = normalized.substring(0, lastSlash)
-        val file = normalized.substring(lastSlash + 1)
+    return if ('/' in normalized) {
+        val dir = normalized.substringBeforeLast('/')
+        val file = normalized.substringAfterLast('/')
         "$BASE_URL/$dir/_llms/$file.txt"
+    } else {
+        "$BASE_URL/_llms/$normalized.txt"
     }
 }

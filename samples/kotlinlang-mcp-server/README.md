@@ -1,6 +1,6 @@
 # Kotlinlang MCP Server
 
-A Streamable HTTP MCP server that exposes the official
+A stateless Streamable HTTP MCP server that exposes the official
 [Kotlin documentation](https://kotlinlang.org/docs/) to LLM clients — full-text search via
 [Algolia](https://www.algolia.com/) plus page retrieval in markdown through kotlinlang.org's
 `_llms` endpoints.
@@ -8,9 +8,9 @@ A Streamable HTTP MCP server that exposes the official
 ## Overview
 
 This sample demonstrates an MCP server that wraps a real external documentation source. It uses the
-recommended Streamable HTTP transport, supports multiple concurrent client sessions, and caches
-responses in memory to reduce upstream load. The server is intentionally read-only — it exposes two
-tools, no prompts, no resources.
+stateless Streamable HTTP transport, so any number of replicas can serve it behind a load balancer,
+and caches responses in memory to reduce upstream load. The server is intentionally read-only — it
+exposes two tools, no prompts, no resources.
 
 ## Prerequisites
 
@@ -50,6 +50,24 @@ In the Inspector UI, select **Streamable HTTP** transport and enter `http://loca
 Example paths accepted by `get_kotlinlang_page`: `coroutines-overview`,
 `multiplatform/compose-multiplatform-and-jetpack-compose`. Leading/trailing slashes and an optional
 `.html` suffix are normalized before resolution.
+
+## Transport
+
+The endpoint at `/mcp` uses the stateless Streamable HTTP transport: each POST is handled on its
+own, and the server issues no session ID. `GET` and `DELETE` return `405 Method Not Allowed`.
+
+It serves clients that start with the `initialize` handshake as well as clients on the
+`2026-07-28` revision, which has none.
+
+## Health checks
+
+| Endpoint  | Purpose   | Response    |
+|-----------|-----------|-------------|
+| `/health` | Liveness  | `200 OK`    |
+| `/ready`  | Readiness | `200 READY` |
+
+Neither endpoint checks Algolia or kotlinlang.org. When a backend is down the tools return an
+error, and the replicas stay in rotation.
 
 ## Configuration
 
@@ -97,9 +115,13 @@ Any MCP client that supports Streamable HTTP transport can connect:
 
 This sample is intended **for demonstration only**. Before production use, consider:
 
-- **In-memory cache only** — cached data is lost on server restart.
+- **In-memory cache only** — cached data is lost on restart, and each replica keeps its own copy.
 - **No authentication or authorization** — run behind a trusted proxy or restrict network access.
 - **No rate limiting** on outgoing requests to Algolia and kotlinlang.org.
 - **Permissive CORS** (`anyHost()`) — restrict to specific origins for any non-local deployment.
+- **Localhost only by default** — DNS rebinding protection rejects any other `Host` or `Origin`.
+  To serve the endpoint under your own hostname, pass `allowedHosts` to
+  `mcpStatelessStreamableHttp`.
 - **Streamable HTTP only** — no STDIO transport for local-only usage.
+- **No server-initiated messages** — the stateless transport cannot push notifications to clients.
 - **Tools only** — no MCP resources or prompts are exposed.
