@@ -4,6 +4,7 @@ import io.kotest.assertions.json.shouldEqualJson
 import io.kotest.matchers.shouldBe
 import io.modelcontextprotocol.kotlin.test.utils.verifySerialization
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -91,6 +92,44 @@ class ToolsTest {
               "_meta": {
                 "category": "search"
               }
+            }
+            """.trimIndent(),
+        )
+    }
+
+    @Test
+    fun `should serialize ToolSchema with additionalProperties`() {
+        val closed = ToolSchema(
+            properties = buildJsonObject {
+                put("query", buildJsonObject { put("type", "string") })
+            },
+            required = listOf("query"),
+            additionalProperties = JsonPrimitive(false),
+        )
+
+        verifySerialization(
+            closed,
+            McpJson,
+            """
+            {
+              "type": "object",
+              "properties": {
+                "query": {"type": "string"}
+              },
+              "required": ["query"],
+              "additionalProperties": false
+            }
+            """.trimIndent(),
+        )
+
+        val typed = ToolSchema(additionalProperties = buildJsonObject { put("type", "string") })
+        verifySerialization(
+            typed,
+            McpJson,
+            """
+            {
+              "type": "object",
+              "additionalProperties": {"type": "string"}
             }
             """.trimIndent(),
         )
