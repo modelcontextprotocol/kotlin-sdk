@@ -504,6 +504,11 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         connectionJob.value = job
 
         transport.onClose {
+            // A stale onClose from a previous transport must not tear down the successor connection.
+            if (!connectionRef.compareAndSet(connection, null)) {
+                logger.trace { "Ignoring close signal from a stale transport" }
+                return@onClose
+            }
             try {
                 doClose(connection)
             } finally {
@@ -516,16 +521,21 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
 
         transport.onMessage { message ->
-            if (connectionRef.value !== connection) {
-                logger.trace { "Dropping message received after close: ${message::class.simpleName}" }
-                return@onMessage
-            }
-            when (message) {
-                is JSONRPCResponse -> onResponse(message, null)
-                is JSONRPCRequest -> dispatchRequest(connection, message)
-                is JSONRPCNotification -> dispatchNotification(connection, message)
-                is JSONRPCError -> onResponse(null, message)
-                is JSONRPCEmptyMessage -> Unit
+            val delivery = Job(job)
+            try {
+                if (connectionRef.value !== connection) {
+                    logger.trace { "Dropping message received after close: ${message::class.simpleName}" }
+                    return@onMessage
+                }
+                when (message) {
+                    is JSONRPCResponse -> onResponse(message, null)
+                    is JSONRPCRequest -> dispatchRequest(connection, message)
+                    is JSONRPCNotification -> dispatchNotification(connection, message)
+                    is JSONRPCError -> onResponse(null, message)
+                    is JSONRPCEmptyMessage -> Unit
+                }
+            } finally {
+                delivery.complete()
             }
         }
 
@@ -543,11 +553,6 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     }
 
     private fun doClose(connection: Connection) {
-        // A stale onClose from a previous transport must not tear down the successor connection.
-        if (!connectionRef.compareAndSet(connection, null)) {
-            logger.trace { "Ignoring close signal from a stale transport" }
-            return
-        }
         val handlersToNotify = _responseHandlers.getAndSet(persistentMapOf()).values.toList()
         _progressHandlers.getAndSet(persistentMapOf())
         recentlyCancelledRequestIds.getAndSet(persistentListOf())

@@ -1,6 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -258,33 +259,35 @@ class ProtocolConcurrencyTest {
 
     @Test
     fun `awaitClosed waits for running handlers`() = runTest {
-        val (protocol, transport) = connected()
-        var handlerFinished = false
-        protocol.fallbackRequestHandler = { _, _ ->
-            try {
-                awaitCancellation()
-            } finally {
+        for (concurrent in listOf(true, false)) {
+            val (protocol, transport) = connected(concurrent = concurrent)
+            var handlerFinished = false
+            protocol.fallbackRequestHandler = { _, _ ->
                 withContext(NonCancellable) { delay(1.seconds) }
                 handlerFinished = true
+                EmptyResult()
             }
+            launch { transport.deliver(JSONRPCRequest(id = RequestId(1L), method = "test/slow")) }
+            runCurrent()
+
+            protocol.close()
+            protocol.awaitClosed()
+
+            withClue("concurrent = $concurrent") { handlerFinished shouldBe true }
         }
-        transport.deliver(JSONRPCRequest(id = RequestId(1L), method = "test/slow"))
-
-        protocol.close()
-        protocol.awaitClosed()
-
-        handlerFinished shouldBe true
     }
 
     @Test
-    fun `awaitClosed returns after onClose`() = runTest {
+    fun `awaitClosed returns after onClose when the transport signals twice`() = runTest {
         val events = mutableListOf<String>()
+        val transport = RecordingTransport()
         val protocol = object : TestProtocol() {
             override fun onClose() {
+                transport.closeCallback?.invoke()
                 events += "onClose"
             }
         }
-        protocol.connect(RecordingTransport())
+        protocol.connect(transport)
         launch(Dispatchers.Unconfined) {
             protocol.awaitClosed()
             events += "awaitClosed"
