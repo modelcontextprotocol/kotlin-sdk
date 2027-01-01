@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 
 /**
@@ -243,9 +244,6 @@ private fun claimOf(body: JsonObject): RequestMeta? {
 }
 
 /**
- * The first standard header that is absent, carries characters no header value may carry, or
- * disagrees with [body], or `null` when they all agree.
- *
  * Presence is checked explicitly rather than by comparison: an absent header and an absent body
  * value would otherwise compare equal and mask each other.
  */
@@ -256,6 +254,8 @@ private fun headerMismatch(
     meta: RequestMeta,
     headers: Headers,
 ): RPCError? {
+    val repeated = STANDARD_HEADERS.firstOrNull { name -> headers.getAll(name).orEmpty().size > 1 }
+    if (repeated != null) return mismatch("$repeated appears more than once")
     // Engines differ on how they decode header bytes outside ASCII, so such a value cannot be compared.
     val unsafe = STANDARD_HEADERS.firstOrNull { name -> headers[name]?.all(::isFieldValueChar) == false }
     if (unsafe != null) return mismatch("$unsafe contains characters a header value cannot carry")
@@ -267,7 +267,8 @@ private fun headerMismatch(
         return mismatch("$MCP_METHOD_HEADER does not match the request body's method")
     }
     val nameKey = NAME_BEARING_METHODS[method] ?: return null
-    val expected = (body["params"] as? JsonObject)?.stringOf(nameKey) ?: return null
+    val params = body["params"] as? JsonObject
+    val expected = (params?.get(nameKey) as? JsonPrimitive)?.contentOrNull ?: return null
     val raw = headers[MCP_NAME_HEADER]
         ?: return mismatch("$MCP_NAME_HEADER is missing but the request body carries a '$nameKey' parameter")
     // A malformed sentinel is itself a mismatch: comparing it literally would accept a value the

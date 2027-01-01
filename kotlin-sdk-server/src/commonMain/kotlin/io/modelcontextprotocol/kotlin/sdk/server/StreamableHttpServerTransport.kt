@@ -763,10 +763,22 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
     }
 
     internal suspend fun validateProtocolVersion(call: ApplicationCall, id: RequestId? = null): Boolean {
-        val version = call.request.headers[MCP_PROTOCOL_VERSION_HEADER] ?: return true
+        val versions = call.request.headers.getAll(MCP_PROTOCOL_VERSION_HEADER).orEmpty()
 
-        return when (version) {
-            !in HANDSHAKE_PROTOCOL_VERSIONS -> {
+        return when {
+            HANDSHAKE_PROTOCOL_VERSIONS.containsAll(versions) -> true
+
+            versions.size > 1 -> {
+                call.reject(
+                    HttpStatusCode.BadRequest,
+                    RPCError.ErrorCode.HEADER_MISMATCH,
+                    "Bad Request: MCP-Protocol-Version appears more than once",
+                    id,
+                )
+                false
+            }
+
+            else -> {
                 call.reject(
                     HttpStatusCode.BadRequest,
                     RPCError.ErrorCode.CONNECTION_CLOSED,
@@ -779,8 +791,6 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                 )
                 false
             }
-
-            else -> true
         }
     }
 
