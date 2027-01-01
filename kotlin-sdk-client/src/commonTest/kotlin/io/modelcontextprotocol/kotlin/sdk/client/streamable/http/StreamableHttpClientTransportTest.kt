@@ -11,7 +11,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
@@ -20,9 +24,13 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.writeStringUtf8
+import io.ktor.utils.io.writer
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.client.Client
+import io.modelcontextprotocol.kotlin.sdk.client.ReconnectionOptions
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpError
 import io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException
@@ -40,19 +48,26 @@ import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val URL = "http://localhost:8080/mcp"
 private const val SESSION_ID_HEADER = "mcp-session-id"
 private const val SESSION_ID = "test-session-id"
 private const val MAX_INLINE_SSE_EVENT_SIZE = 16 * 1024 * 1024
+private val EVENT_STREAM_HEADERS = headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString())
 
 @OptIn(ExperimentalMcpApi::class)
 class StreamableHttpClientTransportTest {
@@ -65,6 +80,8 @@ class StreamableHttpClientTransportTest {
 
     private fun createTransport(
         maxInlineSseEventSize: Int = MAX_INLINE_SSE_EVENT_SIZE,
+        reconnectionOptions: ReconnectionOptions = ReconnectionOptions(),
+        requestBuilder: HttpRequestBuilder.() -> Unit = {},
         handler: MockRequestHandler = { respond("", HttpStatusCode.Accepted) },
     ): StreamableHttpClientTransport {
         val engine = MockEngine { data ->
@@ -72,7 +89,13 @@ class StreamableHttpClientTransportTest {
             handler(data)
         }
         val httpClient = HttpClient(engine) { install(SSE) }
-        return StreamableHttpClientTransport(httpClient, URL, maxInlineSseEventSize = maxInlineSseEventSize).apply {
+        return StreamableHttpClientTransport(
+            httpClient,
+            URL,
+            reconnectionOptions,
+            maxInlineSseEventSize,
+            requestBuilder,
+        ).apply {
             onMessage { messages += it }
             onError { errors += it }
         }
@@ -355,6 +378,150 @@ class StreamableHttpClientTransportTest {
     }
 
     @Test
+    fun `should fail the send on a reply larger than the size limit without waiting for its end`() = runTest {
+        listOf(
+            HttpStatusCode.OK to ContentType.Application.Json,
+            HttpStatusCode.OK to ContentType.Text.Plain,
+            HttpStatusCode.InternalServerError to ContentType.Text.Plain,
+        ).forEach { (status, contentType) ->
+            withClue("$status, $contentType") {
+                val transport = createTransport(maxInlineSseEventSize = 64) {
+                    respond(
+                        unfinishedBody("A".repeat(65)),
+                        status,
+                        headersOf(HttpHeaders.ContentType, contentType.toString()),
+                    )
+                }
+                transport.start()
+
+                val exception = shouldThrow<McpException> { transport.send(request) }
+
+                exception.cause.shouldBeInstanceOf<TooLongFrameException>()
+                transport.close()
+            }
+        }
+    }
+
+    @Test
+    fun `should deliver inline SSE events while the reply is still open`() = runTest {
+        val received = CompletableDeferred<JSONRPCMessage>()
+        val transport = createTransport {
+            respond(
+                unfinishedBody(sseEvent("""data: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}""")),
+                HttpStatusCode.OK,
+                EVENT_STREAM_HEADERS,
+            )
+        }
+        transport.onMessage { received.complete(it) }
+        transport.start()
+
+        val send = launch { transport.send(request) }
+
+        received.await() shouldBe JSONRPCNotification(method = "notifications/tools/list_changed")
+        send.cancel()
+        transport.close()
+    }
+
+    @Test
+    fun `should not wait for the end of a body it does not need`() = runTest {
+        val rejection = CompletableDeferred<Throwable>()
+        val transport = createTransport { data ->
+            val status = when (data.method) {
+                HttpMethod.Get -> HttpStatusCode.NotFound
+                HttpMethod.Delete -> HttpStatusCode.OK
+                else -> HttpStatusCode.Accepted
+            }
+            respond(unfinishedBody("A"), status, headersOf(SESSION_ID_HEADER, SESSION_ID))
+        }
+        transport.onError { rejection.complete(it) }
+        transport.start()
+
+        transport.send(JSONRPCNotification(method = "notifications/initialized"))
+        rejection.await().shouldBeInstanceOf<StreamableHttpError>().code shouldBe 404
+        transport.terminateSession()
+
+        transport.sessionId.shouldBeNull()
+        transport.close()
+    }
+
+    @Test
+    fun `should stop the GET stream on an event larger than the size limit`() = runTest {
+        val reported = CompletableDeferred<Throwable>()
+        val transport = createTransport(
+            maxInlineSseEventSize = 64,
+            reconnectionOptions = ReconnectionOptions(initialReconnectionDelay = 1.milliseconds),
+        ) { data ->
+            if (data.method == HttpMethod.Get) {
+                respond(unfinishedBody("data: ${"A".repeat(64)}"), HttpStatusCode.OK, EVENT_STREAM_HEADERS)
+            } else {
+                respond("", HttpStatusCode.Accepted)
+            }
+        }
+        transport.onError { reported.complete(it) }
+        transport.start()
+
+        transport.send(JSONRPCNotification(method = "notifications/initialized"))
+
+        reported.await().shouldBeInstanceOf<TooLongFrameException>()
+        withContext(Dispatchers.Default) { delay(200.milliseconds) }
+        requests.count { it.method == HttpMethod.Get } shouldBe 1
+        transport.close()
+    }
+
+    @Test
+    fun `should reopen a dropped GET stream without reporting an error`() = runTest {
+        val reopened = CompletableDeferred<Unit>()
+        val transport = createTransport(
+            reconnectionOptions = ReconnectionOptions(initialReconnectionDelay = 1.milliseconds),
+        ) { data ->
+            if (data.method == HttpMethod.Get) {
+                if (requests.count { it.method == HttpMethod.Get } == 2) reopened.complete(Unit)
+                val dropped = CoroutineScope(Dispatchers.Default).writer {
+                    delay(10.milliseconds)
+                    throw IOException("Connection reset")
+                }
+                respond(dropped.channel, HttpStatusCode.OK, EVENT_STREAM_HEADERS)
+            } else {
+                respond("", HttpStatusCode.Accepted)
+            }
+        }
+        transport.start()
+
+        transport.send(JSONRPCNotification(method = "notifications/initialized"))
+
+        reopened.await()
+        errors.shouldBeEmpty()
+        transport.close()
+    }
+
+    @Test
+    fun `should open the GET stream without a request timeout and bypassing the HTTP cache`() = runTest {
+        val opened = CompletableDeferred<HttpRequestData>()
+        val transport = createTransport(
+            requestBuilder = {
+                timeout {
+                    requestTimeoutMillis = 1_000
+                    socketTimeoutMillis = 2_000
+                }
+            },
+        ) { data ->
+            if (data.method == HttpMethod.Get) opened.complete(data)
+            respond("", HttpStatusCode.Accepted)
+        }
+        transport.start()
+
+        transport.send(JSONRPCNotification(method = "notifications/initialized"))
+
+        val get = opened.await()
+        get.getCapabilityOrNull(HttpTimeoutCapability) shouldBe HttpTimeoutConfig(
+            requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS,
+            socketTimeoutMillis = 2_000,
+        )
+        get.headers[HttpHeaders.CacheControl] shouldBe "no-store"
+        transport.close()
+    }
+
+    @Test
     fun `should reject a non-positive inline SSE event size limit`() {
         shouldThrow<IllegalArgumentException> { createTransport(maxInlineSseEventSize = 0) }
     }
@@ -397,11 +564,7 @@ class StreamableHttpClientTransportTest {
     private suspend fun sendWithInlineSse(sse: String, maxInlineSseEventSize: Int = MAX_INLINE_SSE_EVENT_SIZE) {
         val transport = createTransport(maxInlineSseEventSize) { data ->
             if (data.method == HttpMethod.Post) {
-                respond(
-                    ByteReadChannel(sse),
-                    HttpStatusCode.OK,
-                    headersOf(HttpHeaders.ContentType, ContentType.Text.EventStream.toString()),
-                )
+                respond(ByteReadChannel(sse), HttpStatusCode.OK, EVENT_STREAM_HEADERS)
             } else {
                 respond("", HttpStatusCode.MethodNotAllowed)
             }
@@ -415,4 +578,7 @@ class StreamableHttpClientTransportTest {
     }
 
     private fun sseEvent(vararg lines: String): String = lines.joinToString(separator = "\n", postfix = "\n\n")
+
+    private suspend fun unfinishedBody(text: String): ByteReadChannel =
+        ByteChannel(autoFlush = true).apply { writeStringUtf8(text) }
 }

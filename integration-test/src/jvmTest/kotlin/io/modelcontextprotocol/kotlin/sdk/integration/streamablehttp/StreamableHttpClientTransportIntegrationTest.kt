@@ -69,10 +69,7 @@ private const val INITIALIZE_RESULT =
 /** Long enough for a resumption the client should not start, immediate or after a short `retry`, to arrive. */
 private val RESUMPTION_WINDOW = 500.milliseconds
 
-/**
- * Drives [StreamableHttpClientTransport]'s GET SSE handling against a scripted server on a real socket;
- * the MockEngine-based unit tests can't serve SSE.
- */
+/** Drives [StreamableHttpClientTransport]'s GET SSE handling against a scripted server on a real socket. */
 class StreamableHttpClientTransportIntegrationTest {
 
     @Test
