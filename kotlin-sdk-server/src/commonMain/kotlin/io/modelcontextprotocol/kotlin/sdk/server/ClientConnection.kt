@@ -2,7 +2,6 @@ package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
-import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
@@ -35,6 +34,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.isModernProtocolVersion
 import io.modelcontextprotocol.kotlin.sdk.types.missingIn
 import kotlinx.serialization.json.encodeToJsonElement
 
@@ -357,22 +357,14 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
         notification(notification)
     }
 
-    /**
-     * Determines whether a message with the specified logging level is accepted
-     * based on the current logging level of the session.
-     *
-     * @param level The logging level of the message to be evaluated.
-     * @return True if the message is accepted (i.e., its level meets or exceeds
-     *         the current session's logging level), or if no current logging
-     *         level is set. Otherwise, false.
-     */
     private suspend fun isMessageAccepted(level: LoggingLevel): Boolean {
         val extra = currentRequestHandlerExtra()
             // Outside a handler there is no request to have opted in, so nothing is deliverable on
             // the request-scoped lifecycle and the connection-scoped filter applies on the other.
             ?: return didHandshake && acceptedByLevelSetting(level)
-        if (level !in allowedLogLevels(extra.protocolVersion, extra.meta)) return false
-        return extra.isRequestScoped || acceptedByLevelSetting(level)
+        if (!isModernProtocolVersion(extra.protocolVersion)) return acceptedByLevelSetting(level)
+        val requested = extra.envelope?.logLevel ?: return false
+        return level >= requested
     }
 
     private val didHandshake: Boolean get() = session.protocolVersion != null
@@ -442,6 +434,4 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
             data = McpJson.encodeToJsonElement(MissingRequiredClientCapabilityData(missing)),
         )
     }
-
-    private val RequestHandlerExtra.isRequestScoped: Boolean get() = envelope != null
 }

@@ -9,6 +9,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.modelcontextprotocol.kotlin.sdk.types.CLIENT_CAPABILITIES_META_KEY
+import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CustomRequest
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
@@ -26,13 +27,16 @@ import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.ProgressToken
+import io.modelcontextprotocol.kotlin.sdk.types.RELATED_TASK_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.Request
+import io.modelcontextprotocol.kotlin.sdk.types.RequestEnvelope
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import io.modelcontextprotocol.kotlin.sdk.types.toJSON
+import io.modelcontextprotocol.kotlin.sdk.types.toMeta
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -265,6 +269,33 @@ class ProtocolTest {
 
         protocol.responseHandlers shouldBe emptyMap()
         protocol.progressHandlers shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a handler gets _meta without the protocol envelope`() = runTest {
+        val envelope = RequestEnvelope(LATEST_MODERN_VERSION, ClientCapabilities())
+        val ownMeta = RequestMeta(
+            buildJsonObject { putJsonObject(RELATED_TASK_META_KEY) { put("taskId", "task-1") } },
+        )
+        val (protocol, transport) = connectedProtocol()
+        lateinit var handled: JSONRPCRequest
+        lateinit var handlerExtra: RequestHandlerExtra
+        protocol.fallbackRequestHandler = { request, extra ->
+            handled = request
+            handlerExtra = extra
+            EmptyResult()
+        }
+
+        transport.deliver(
+            JSONRPCRequest(
+                id = RequestId(1L),
+                method = "custom/forward",
+                params = buildJsonObject { put("_meta", envelope.toMeta(ownMeta).json) },
+            ),
+        )
+
+        handled.params shouldBe buildJsonObject { put("_meta", ownMeta.json) }
+        handlerExtra.meta shouldBe ownMeta
     }
 
     @Test

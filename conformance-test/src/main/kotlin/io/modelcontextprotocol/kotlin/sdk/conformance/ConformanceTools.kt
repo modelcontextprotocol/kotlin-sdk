@@ -3,6 +3,7 @@ package io.modelcontextprotocol.kotlin.sdk.conformance
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.AudioContent
 import io.modelcontextprotocol.kotlin.sdk.types.BooleanSchema
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -36,7 +37,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledMultiSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UntitledSingleSelectEnumSchema
 import io.modelcontextprotocol.kotlin.sdk.types.missingIn
-import io.modelcontextprotocol.kotlin.sdk.types.toEnvelopeOrNull
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -497,8 +497,8 @@ private fun Server.registerStatelessDiagnosticTools() {
     addTool(
         name = "test_missing_capability",
         description = "Requires the sampling client capability",
-    ) { request ->
-        val declared = request.meta?.toEnvelopeOrNull()?.clientCapabilities
+    ) {
+        val declared = currentRequestHandlerExtra()?.envelope?.clientCapabilities
         if (declared != null) {
             ClientCapabilities(sampling = ClientCapabilities.sampling).missingIn(declared)?.let { missing ->
                 throw McpException(

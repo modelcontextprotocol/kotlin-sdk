@@ -9,6 +9,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CustomResult
 import io.modelcontextprotocol.kotlin.sdk.types.DEFAULT_NEGOTIATED_PROTOCOL_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.ENVELOPE_META_KEYS
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCEmptyMessage
@@ -204,7 +205,7 @@ public class RequestOptions(
  *
  * @property requestId the JSON-RPC id of the request being handled
  * @property method the request's method
- * @property meta the `_meta` of the request being handled, exactly as received
+ * @property meta the `_meta` of the request being handled, without the keys of [envelope]
  */
 public class RequestHandlerExtra internal constructor(
     public val requestId: RequestId,
@@ -222,8 +223,6 @@ public class RequestHandlerExtra internal constructor(
     /**
      * The per-request protocol envelope, or `null` on a request served under the connection-scoped
      * lifecycle.
-     *
-     * The envelope's keys also stay in [meta], which reports `_meta` exactly as it arrived.
      */
     @ExperimentalMcpApi
     public val envelope: RequestEnvelope? = envelope
@@ -237,7 +236,7 @@ public class RequestHandlerExtra internal constructor(
     public val protocolVersion: String = envelope?.protocolVersion
         ?: handshakeProtocolVersion.takeIf { era == ProtocolEra.Legacy }
         // A request-scoped request whose envelope went missing must still read as request-scoped:
-        // a handshake-era string here would widen allowedLogLevels from "emit nothing" to every
+        // a handshake-era string here would widen logging from "emit nothing" to every
         // level. Unreachable while the admission gate and the envelope reader agree (§4.2), which
         // is exactly the agreement this guards against losing.
         ?: if (era == ProtocolEra.Modern) LATEST_MODERN_VERSION else DEFAULT_NEGOTIATED_PROTOCOL_VERSION
@@ -300,6 +299,12 @@ public suspend fun currentRequestHandlerExtra(): RequestHandlerExtra? = currentC
 /** The `_meta` this request carries, or `null` when it carries none. */
 private fun JSONRPCRequest.requestMeta(): RequestMeta? =
     ((params as? JsonObject)?.get("_meta") as? JsonObject)?.let(::RequestMeta)
+
+private fun JSONRPCRequest.withoutEnvelope(): JSONRPCRequest {
+    val params = params as? JsonObject ?: return this
+    val meta = params["_meta"] as? JsonObject ?: return this
+    return copy(params = JsonObject(params + ("_meta" to JsonObject(meta - ENVELOPE_META_KEYS))))
+}
 
 /**
  * The lifecycle [meta] asks to be served under.
@@ -709,13 +714,14 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             return
         }
 
+        val handlerRequest = request.withoutEnvelope()
         val extra = RequestHandlerExtra(
             requestId = request.id,
             method = method,
             protocol = this,
             capturedTransport = capturedTransport,
             era = era,
-            meta = meta,
+            meta = handlerRequest.requestMeta(),
             envelope = if (era == ProtocolEra.Modern) meta?.toEnvelopeLenient() else null,
             handshakeProtocolVersion = negotiatedProtocolVersion,
             handshakeClientCapabilities = declaredClientCapabilities,
@@ -728,7 +734,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
 
         withContext(extra) {
             val result = try {
-                encodeResultForEra(era, handler(request, extra))
+                encodeResultForEra(era, handler(handlerRequest, extra))
             } catch (e: CancellationException) {
                 // Intentional exception to the always-rethrow-CE convention.
                 // Serial phase: the handler runs inline, so a real close cancels the delivering coroutine itself.
