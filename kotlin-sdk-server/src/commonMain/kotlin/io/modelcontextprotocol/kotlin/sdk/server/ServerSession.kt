@@ -75,7 +75,8 @@ public open class ServerSession(
     private val pendingInitializedCallbacks: AtomicRef<PersistentList<() -> Unit>?> =
         atomic(persistentListOf())
 
-    private var _onClose: () -> Unit = {}
+    /** Callbacks waiting for the session to close, or `null` once it has closed. */
+    private val pendingCloseCallbacks: AtomicRef<PersistentList<() -> Unit>?> = atomic(persistentListOf())
 
     private val _clientCapabilities: AtomicRef<ClientCapabilities?> = atomic(null)
     private val _clientVersion: AtomicRef<Implementation?> = atomic(null)
@@ -178,14 +179,10 @@ public open class ServerSession(
     }
 
     /**
-     * Registers a callback to be invoked when the server session is closing.
+     * Registers a callback to be invoked when the server session closes, or immediately if it has already closed.
      */
     public fun onClose(block: () -> Unit) {
-        val old = _onClose
-        _onClose = {
-            old()
-            block()
-        }
+        if (pendingCloseCallbacks.getAndUpdate { it?.adding(block) } == null) block()
     }
 
     /**
@@ -193,7 +190,7 @@ public open class ServerSession(
      */
     override fun onClose() {
         logger.debug { "Server connection closing" }
-        _onClose()
+        pendingCloseCallbacks.getAndSet(null)?.forEach { callback -> callback() }
     }
 
     /**
