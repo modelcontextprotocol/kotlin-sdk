@@ -333,6 +333,25 @@ class ProtocolConcurrencyTest {
     }
 
     @Test
+    fun `pings beyond maxInFlightHandlers wait until the peer reads the earlier replies`() = runTest {
+        val (_, transport) = connected(maxConcurrentHandlers = 1, maxInFlightHandlers = 2)
+        val peerReads = CompletableDeferred<Unit>()
+        transport.beforeSend = { peerReads.await() }
+
+        val delivery = launch {
+            repeat(3) { i ->
+                transport.deliver(JSONRPCRequest(id = RequestId(i.toLong()), method = Method.Defined.Ping.value))
+            }
+        }
+        runCurrent()
+        delivery.isCompleted shouldBe false
+
+        peerReads.complete(Unit)
+        advanceUntilIdle()
+        responsesOn(transport) shouldHaveSize 3
+    }
+
+    @Test
     fun `overflowing notifications are dropped and reported via onError`() = runTest {
         val (protocol, transport) = connected(maxConcurrentHandlers = 1, maxInFlightHandlers = 2)
         // a parked request holds the sole execution permit and one in-flight slot
