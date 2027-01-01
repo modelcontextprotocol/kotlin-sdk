@@ -79,7 +79,7 @@ private class SessionNotificationJob {
         fromTimestamp: Long,
     ) {
         logger.info { "Starting notification job from timestamp $fromTimestamp for sessionId: ${session.sessionId} " }
-        job = scope.launch {
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.takeWhile { it !is EndEvent }.collect { event ->
                 when (event) {
                     is SendEvent -> {
@@ -257,24 +257,20 @@ internal class FeatureNotificationService(
     internal fun subscribeSession(session: ServerSession) {
         logger.info { "Subscribing session for notifications sessionId: ${session.sessionId}" }
 
-        val timestamp = getCurrentTimestamp()
+        val job = SessionNotificationJob(
+            session = session,
+            scope = notificationScope,
+            events = notificationEvents,
+            // Save the first event id to process, as notification can be emitted after the subscription
+            fromTimestamp = getCurrentTimestamp(),
+        )
 
-        sessionNotificationJobs.getAndUpdate {
-            if (it.containsKey(session.sessionId)) {
-                logger.info { "Session already subscribed: ${session.sessionId}" }
-                return@getAndUpdate it
-            } else {
-                it.put(
-                    session.sessionId,
-                    SessionNotificationJob(
-                        session = session,
-                        scope = notificationScope,
-                        events = notificationEvents,
-                        // Save the first event id to process, as notification can be emitted after the subscription
-                        fromTimestamp = timestamp,
-                    ),
-                )
-            }
+        val previous = sessionNotificationJobs.getAndUpdate {
+            if (session.sessionId in it) it else it.putting(session.sessionId, job)
+        }
+        if (session.sessionId in previous) {
+            logger.info { "Session already subscribed: ${session.sessionId}" }
+            job.cancel()
         }
 
         logger.info { "Subscribed session for notifications sessionId: ${session.sessionId}" }
@@ -361,6 +357,7 @@ internal class FeatureNotificationService(
         emitJobs.value.joinAll()
 
         // Emitting end event to complete all session notification jobs
+        val sessionJobs = sessionNotificationJobs.value.values
         notificationScope.launch {
             logger.info { "Emitting end event" }
             notificationEvents.emit(EndEvent(getCurrentTimestamp()))
@@ -368,7 +365,7 @@ internal class FeatureNotificationService(
         }.join()
 
         // Making sure all session notification jobs are completed (after receiving the end event)
-        sessionNotificationJobs.value.values.forEach { it.join() }
+        sessionJobs.forEach { it.join() }
         // Cancelling notification scope to stop processing further events
         notificationScope.cancel()
     }
