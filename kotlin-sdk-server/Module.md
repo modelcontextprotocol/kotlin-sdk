@@ -53,7 +53,7 @@ val transport = StdioServerTransport(
     System.`in`.asSource().buffered(),
     System.out.asSink().buffered()
 )
-server.createSession(transport)
+server.createSession(transport).awaitClosed()
 ```
 
 ### Hosting with Ktor (SSE)

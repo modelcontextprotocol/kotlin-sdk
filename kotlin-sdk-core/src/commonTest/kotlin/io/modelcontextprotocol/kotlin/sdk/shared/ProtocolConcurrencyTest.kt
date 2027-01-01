@@ -15,6 +15,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -26,6 +28,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -251,6 +254,45 @@ class ProtocolConcurrencyTest {
         responsesOn(transport) shouldBe emptyList()
         errorsOn(transport) shouldBe emptyList()
         pending.await().code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+    }
+
+    @Test
+    fun `awaitClosed waits for running handlers`() = runTest {
+        val (protocol, transport) = connected()
+        var handlerFinished = false
+        protocol.fallbackRequestHandler = { _, _ ->
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { delay(1.seconds) }
+                handlerFinished = true
+            }
+        }
+        transport.deliver(JSONRPCRequest(id = RequestId(1L), method = "test/slow"))
+
+        protocol.close()
+        protocol.awaitClosed()
+
+        handlerFinished shouldBe true
+    }
+
+    @Test
+    fun `awaitClosed returns after onClose`() = runTest {
+        val events = mutableListOf<String>()
+        val protocol = object : TestProtocol() {
+            override fun onClose() {
+                events += "onClose"
+            }
+        }
+        protocol.connect(RecordingTransport())
+        launch(Dispatchers.Unconfined) {
+            protocol.awaitClosed()
+            events += "awaitClosed"
+        }
+
+        protocol.close()
+
+        events shouldBe listOf("onClose", "awaitClosed")
     }
 
     @Test
