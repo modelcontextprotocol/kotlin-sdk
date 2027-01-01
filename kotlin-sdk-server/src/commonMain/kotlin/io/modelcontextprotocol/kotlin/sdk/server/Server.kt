@@ -997,7 +997,11 @@ public open class Server(
 
     // Start the ServerSession / ClientConnection redirection section
 
-    /** Returns the [ClientConnection] for the session identified by [sessionId]. */
+    /**
+     * Returns the [ClientConnection] for the session identified by [sessionId].
+     *
+     * Its client capabilities and info come from the handshake, not from the request being handled.
+     */
     public fun clientConnection(sessionId: String): ClientConnection =
         sessionRegistry.getSession(sessionId).clientConnection
 
