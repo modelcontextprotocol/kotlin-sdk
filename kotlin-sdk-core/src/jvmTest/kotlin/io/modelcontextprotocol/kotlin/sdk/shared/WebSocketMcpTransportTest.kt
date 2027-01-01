@@ -10,14 +10,15 @@ import io.ktor.websocket.WebSocketSession
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.coroutines.CoroutineContext
 
 class WebSocketMcpTransportTest {
 
@@ -53,6 +54,33 @@ class WebSocketMcpTransportTest {
         error.await().shouldBeInstanceOf<FrameTooBigException>()
     }
 
+    @Test
+    fun `should report the error and then the close when its session fails`() = runTest {
+        val session = FakeWebSocketSession()
+        val transport = TestTransport(session)
+        val events = mutableListOf<String>()
+        transport.onError { events += "error" }
+        transport.onClose { events += "close" }
+        transport.start()
+
+        session.coroutineContext.completeExceptionally(IllegalStateException("Session failed"))
+
+        events shouldBe listOf("error", "close")
+    }
+
+    @Test
+    fun `should close after a ping timeout without waiting for the peer`() = runTest {
+        val session = FakeWebSocketSession()
+        val transport = TestTransport(session)
+        val closed = CompletableDeferred<Unit>()
+        transport.onClose { closed.complete(Unit) }
+        transport.start()
+
+        session.incomingFrames.close(IOException("Ping timeout"))
+
+        closed.await()
+    }
+
     private class TestTransport(override val session: WebSocketSession) : WebSocketMcpTransport() {
         override suspend fun initializeSession() = Unit
     }
@@ -61,7 +89,7 @@ class WebSocketMcpTransportTest {
 private class FakeWebSocketSession : WebSocketSession {
     val incomingFrames = Channel<Frame>(Channel.UNLIMITED)
 
-    override val coroutineContext: CoroutineContext = Job()
+    override val coroutineContext: CompletableJob = Job()
     override var masking: Boolean = false
     override var maxFrameSize: Long = Long.MAX_VALUE
     override val incoming: ReceiveChannel<Frame> get() = incomingFrames

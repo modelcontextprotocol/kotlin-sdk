@@ -31,6 +31,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -95,6 +98,23 @@ class StreamableHttpSessionLimitsTest {
         }.status shouldBe HttpStatusCode.OK
 
         client.initialize()
+    }
+
+    @Test
+    fun `initialize with more than a session may keep is rejected with 413`() = testApplication {
+        val server = testServer()
+        application { mcpStreamableHttp { server } }
+        suspend fun initialize(entries: Int, text: String): HttpStatusCode = client.post("/mcp") {
+            localhostStreamableHeaders()
+            setBody(initializeRequestBody(buildJsonObject { repeat(entries) { put("$it$text", text) } }))
+        }.status
+
+        initialize(entries = 1, text = "x".repeat(12_000)) shouldBe HttpStatusCode.OK
+        initialize(entries = 1, text = "x".repeat(20_000)) shouldBe HttpStatusCode.PayloadTooLarge
+        initialize(entries = 200, text = "x") shouldBe HttpStatusCode.PayloadTooLarge
+        eventually(5.seconds) {
+            server.sessions shouldHaveSize 1
+        }
     }
 
     @Test
@@ -256,8 +276,8 @@ class StreamableHttpSessionLimitsTest {
         streamableHeaders()
     }
 
-    private fun initializeRequestBody(): String =
-        McpJson.encodeToString(JSONRPCMessage.serializer(), initializeRequest())
+    private fun initializeRequestBody(experimental: JsonObject? = null): String =
+        McpJson.encodeToString(JSONRPCMessage.serializer(), initializeRequest(experimental))
 
     private suspend fun HttpResponse.decodeError(): JSONRPCError = McpJson.decodeFromString(bodyAsText())
 }

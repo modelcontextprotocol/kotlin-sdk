@@ -26,6 +26,7 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.mcp
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
+import io.modelcontextprotocol.kotlin.sdk.server.mcpWebSocket
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.CancellationException
@@ -98,6 +99,21 @@ class ClientDisconnectIntegrationTest {
                 // The client stays connected, so only the handler returning can finish the call.
                 eventually(10.seconds) { finishedGets.get() shouldBe 1 }
             }
+        }
+    }
+
+    @Test
+    fun `a WebSocket handler ends when its client disconnects`(): Unit = runBlocking {
+        val finishedGets = AtomicInteger()
+        withCioServer({
+            countFinishedGets(finishedGets)
+            mcpWebSocket { testServer() }
+        }) { port ->
+            connect(port, WEBSOCKET_REQUEST).use { socket ->
+                socket.readLineMatching { it.startsWith("HTTP/") } shouldStartWith "HTTP/1.1 101"
+            }
+
+            eventually(10.seconds) { finishedGets.get() shouldBe 1 }
         }
     }
 
@@ -238,6 +254,10 @@ class ClientDisconnectIntegrationTest {
     private companion object {
         const val HOST = "127.0.0.1"
         const val LEGACY_SSE_REQUEST = "GET / HTTP/1.1\r\nHost: localhost\r\nAccept: text/event-stream\r\n\r\n"
+        const val WEBSOCKET_REQUEST =
+            "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+                "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+                "Sec-WebSocket-Protocol: mcp\r\n\r\n"
         const val INITIALIZE_REQUEST =
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25",""" +
                 """"capabilities":{},"clientInfo":{"name":"test-client","version":"1.0"}}}"""

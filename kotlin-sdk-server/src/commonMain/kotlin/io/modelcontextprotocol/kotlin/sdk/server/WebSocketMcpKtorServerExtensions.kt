@@ -14,7 +14,7 @@ import io.modelcontextprotocol.kotlin.sdk.LIB_VERSION
 import io.modelcontextprotocol.kotlin.sdk.shared.IMPLEMENTATION_NAME
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.job
 
 private val logger = KotlinLogging.logger {}
 
@@ -96,7 +96,7 @@ internal suspend fun WebSocketServerSession.mcpWebSocketEndpoint(block: () -> Se
     var session: ServerSession? = null
     try {
         session = server.createSession(transport)
-        awaitCancellation()
+        this.coroutineContext.job.join()
     } catch (_: CancellationException) {
         session?.close()
     }
