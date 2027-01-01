@@ -11,7 +11,7 @@ import kotlin.time.Duration
  * Returns a new SSE transport for the Model Context Protocol using the provided HttpClient.
  *
  * @param urlString Optional URL of the MCP server.
- * @param reconnectionTime Optional duration to wait before attempting to reconnect.
+ * @param reconnectionTime Ignored: when the stream ends, the transport closes instead of reconnecting.
  * @param requestBuilder Optional lambda to configure the HTTP request.
  * @return A [SseClientTransport] configured for MCP communication.
  */
@@ -30,7 +30,7 @@ public fun HttpClient.mcpSseTransport(
  * Creates and connects an MCP client over SSE using the provided HttpClient.
  *
  * @param urlString Optional URL of the MCP server.
- * @param reconnectionTime Optional duration to wait before attempting to reconnect.
+ * @param reconnectionTime Ignored: when the stream ends, the transport closes instead of reconnecting.
  * @param requestBuilder Optional lambda to configure the HTTP request.
  * @return A connected [Client] ready for MCP communication.
  */
