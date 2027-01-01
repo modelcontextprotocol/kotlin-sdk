@@ -11,6 +11,9 @@ private val logger = KotlinLogging.logger {}
 /**
  * Server-side implementation of the MCP (Model Context Protocol) transport over WebSocket.
  *
+ * Does not check the `Host` and `Origin` headers; [mcpWebSocket] does. On your own route, install
+ * [DnsRebindingProtection] and set its `allowedOrigins`.
+ *
  * @property session The WebSocket server session used for communication.
  */
 public class WebSocketMcpServerTransport(override val session: WebSocketServerSession) : WebSocketMcpTransport() {

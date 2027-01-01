@@ -1,9 +1,11 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSocketServerSession
 import io.ktor.server.websocket.WebSockets
@@ -28,12 +30,26 @@ private const val DEFAULT_FRAME_QUEUE_CAPACITY: Int = 16
  *
  * Set `channels` when installing the `WebSockets` plugin: by default Ktor does not limit the frame queues.
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Route.mcpWebSocket(block: () -> Server) {
+public fun Route.mcpWebSocket(
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     webSocket {
         mcpWebSocketEndpoint(block)
-    }
+    }.installDnsRebindingProtection(
+        enabled = enableDnsRebindingProtection,
+        hosts = allowedHosts,
+        origins = allowedOrigins ?: allowedHosts?.map { "http://$it" },
+    )
 }
 
 /**
@@ -41,11 +57,22 @@ public fun Route.mcpWebSocket(block: () -> Server) {
  *
  * Set `channels` when installing the `WebSockets` plugin: by default Ktor does not limit the frame queues.
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Route.mcpWebSocket(path: String, block: () -> Server) {
-    webSocket(path) {
-        mcpWebSocketEndpoint(block)
+public fun Route.mcpWebSocket(
+    path: String,
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
+    route(path, HttpMethod.Get) {
+        mcpWebSocket(enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
     }
 }
 
@@ -53,9 +80,19 @@ public fun Route.mcpWebSocket(path: String, block: () -> Server) {
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
  * Installs the `WebSockets` plugin with inbound messages limited to 16 MiB.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Application.mcpWebSocket(block: () -> Server) {
+public fun Application.mcpWebSocket(
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
         channels {
@@ -65,7 +102,7 @@ public fun Application.mcpWebSocket(block: () -> Server) {
     }
 
     routing {
-        mcpWebSocket(block)
+        mcpWebSocket(enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
     }
 }
 
@@ -73,9 +110,20 @@ public fun Application.mcpWebSocket(block: () -> Server) {
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket at the specified path.
  *
  * Installs the `WebSockets` plugin with inbound messages limited to 16 MiB.
+ *
+ * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
+ * @param allowedHosts hostnames allowed in the `Host` header. Defaults to `localhost`, `127.0.0.1`, `[::1]`.
+ * @param allowedOrigins origins allowed in the `Origin` header, compared by hostname only.
+ *      Requests without an `Origin` header are allowed. When `null`, the `Origin` is checked against [allowedHosts].
  */
 @KtorDsl
-public fun Application.mcpWebSocket(path: String, block: () -> Server) {
+public fun Application.mcpWebSocket(
+    path: String,
+    enableDnsRebindingProtection: Boolean = true,
+    allowedHosts: List<String>? = null,
+    allowedOrigins: List<String>? = null,
+    block: () -> Server,
+) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
         channels {
@@ -85,7 +133,7 @@ public fun Application.mcpWebSocket(path: String, block: () -> Server) {
     }
 
     routing {
-        mcpWebSocket(path, block)
+        mcpWebSocket(path, enableDnsRebindingProtection, allowedHosts, allowedOrigins, block)
     }
 }
 
@@ -119,7 +167,7 @@ private fun createMcpTransport(webSocketSession: WebSocketServerSession): WebSoc
 public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
     webSocket {
         createMcpServer(this, options, handler)
-    }
+    }.installDnsRebindingProtection()
 }
 
 /**
@@ -134,9 +182,10 @@ public fun Route.mcpWebSocket(options: ServerOptions? = null, handler: suspend S
     ReplaceWith(""),
     DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 public fun Route.mcpWebSocket(path: String, options: ServerOptions? = null, handler: suspend Server.() -> Unit = {}) {
-    webSocket(path) {
-        createMcpServer(this, options, handler)
+    route(path, HttpMethod.Get) {
+        mcpWebSocket(options, handler)
     }
 }
 
@@ -156,7 +205,7 @@ public fun Route.mcpWebSocketTransport(handler: suspend WebSocketMcpServerTransp
         transport.start()
         handler(transport)
         transport.close()
-    }
+    }.installDnsRebindingProtection()
 }
 
 /**
@@ -170,12 +219,10 @@ public fun Route.mcpWebSocketTransport(handler: suspend WebSocketMcpServerTransp
     ReplaceWith("Routing.mcpWebSocket"),
     DeprecationLevel.WARNING,
 )
+@Suppress("DEPRECATION")
 public fun Route.mcpWebSocketTransport(path: String, handler: suspend WebSocketMcpServerTransport.() -> Unit = {}) {
-    webSocket(path) {
-        val transport = createMcpTransport(this)
-        transport.start()
-        handler(transport)
-        transport.close()
+    route(path, HttpMethod.Get) {
+        mcpWebSocketTransport(handler)
     }
 }
 
