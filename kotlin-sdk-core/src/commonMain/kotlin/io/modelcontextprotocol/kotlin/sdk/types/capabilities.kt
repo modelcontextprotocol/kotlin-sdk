@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
  * Can be used to provide documentation, support, or additional information.
  * @property icons Optional set of sized icons that clients can display in their user interface.
  * See [Icon] for supported formats and requirements.
+ * @property description Optional human-readable explanation of what this implementation does.
  */
 @Serializable
 public data class Implementation(
@@ -29,7 +30,25 @@ public data class Implementation(
     val title: String? = null,
     val websiteUrl: String? = null,
     val icons: List<Icon>? = null,
-)
+    val description: String? = null,
+) {
+    public constructor(
+        name: String,
+        version: String,
+        title: String? = null,
+        websiteUrl: String? = null,
+        icons: List<Icon>? = null,
+    ) : this(name, version, title, websiteUrl, icons, description = null)
+
+    /** Retains the previous copy signature while preserving [description]. */
+    public fun copy(
+        name: String = this.name,
+        version: String = this.version,
+        title: String? = this.title,
+        websiteUrl: String? = this.websiteUrl,
+        icons: List<Icon>? = this.icons,
+    ): Implementation = copy(name, version, title, websiteUrl, icons, description = description)
+}
 
 /**
  * Capabilities that a client may support.

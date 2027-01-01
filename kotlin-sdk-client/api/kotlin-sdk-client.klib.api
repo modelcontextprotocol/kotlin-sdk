@@ -25,6 +25,48 @@ abstract interface io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore 
     abstract suspend fun put(io.modelcontextprotocol.kotlin.sdk.client/CacheKey, io.modelcontextprotocol.kotlin.sdk.client/CacheEntry) // io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore.put|put(io.modelcontextprotocol.kotlin.sdk.client.CacheKey;io.modelcontextprotocol.kotlin.sdk.client.CacheEntry){}[0]
 }
 
+sealed interface <#A: out kotlin/Any?> io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult|null[0]
+    abstract val cacheControl // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.cacheControl|{}cacheControl[0]
+        abstract fun <get-cacheControl>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.cacheControl.<get-cacheControl>|<get-cacheControl>(){}[0]
+    abstract val etag // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.etag|{}etag[0]
+        abstract fun <get-etag>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.etag.<get-etag>|<get-etag>(){}[0]
+
+    final class <#A1: kotlin/Any?> Fetched : io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult<#A1> { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched|null[0]
+        constructor <init>(#A1, kotlin/String?, kotlin/String?) // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.<init>|<init>(1:0;kotlin.String?;kotlin.String?){}[0]
+
+        final val cacheControl // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.cacheControl|{}cacheControl[0]
+            final fun <get-cacheControl>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.cacheControl.<get-cacheControl>|<get-cacheControl>(){}[0]
+        final val document // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.document|{}document[0]
+            final fun <get-document>(): #A1 // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.document.<get-document>|<get-document>(){}[0]
+        final val etag // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.etag|{}etag[0]
+            final fun <get-etag>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.etag.<get-etag>|<get-etag>(){}[0]
+
+        final fun component1(): #A1 // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.component2|component2(){}[0]
+        final fun component3(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.component3|component3(){}[0]
+        final fun copy(#A1 = ..., kotlin/String? = ..., kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched<#A1> // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.copy|copy(1:0;kotlin.String?;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.Fetched.toString|toString(){}[0]
+    }
+
+    final class NotModified : io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult<kotlin/Nothing> { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified|null[0]
+        constructor <init>(kotlin/String, kotlin/String?) // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+        final val cacheControl // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.cacheControl|{}cacheControl[0]
+            final fun <get-cacheControl>(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.cacheControl.<get-cacheControl>|<get-cacheControl>(){}[0]
+        final val etag // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.etag|{}etag[0]
+            final fun <get-etag>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.etag.<get-etag>|<get-etag>(){}[0]
+
+        final fun component1(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.copy|copy(kotlin.String;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult.NotModified.toString|toString(){}[0]
+    }
+}
+
 sealed interface io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode { // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode|null[0]
     final class Pin : io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode { // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode.Pin|null[0]
         constructor <init>(kotlin/String) // io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode.Pin.<init>|<init>(kotlin.String){}[0]
@@ -106,6 +148,13 @@ final class io.modelcontextprotocol.kotlin.sdk.client/ClientOptions : io.modelco
         final fun <get-versionNegotiation>(): io.modelcontextprotocol.kotlin.sdk.client/VersionNegotiationMode // io.modelcontextprotocol.kotlin.sdk.client/ClientOptions.versionNegotiation.<get-versionNegotiation>|<get-versionNegotiation>(){}[0]
 }
 
+final class io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard { // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard|null[0]
+    final val card // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.card|{}card[0]
+        final fun <get-card>(): io.modelcontextprotocol.kotlin.sdk.types.servercard/ServerCard // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.card.<get-card>|<get-card>(){}[0]
+
+    final fun trustedExtensionsInfo(kotlin/Int, kotlin/String? = ...): kotlin.collections/Map<kotlin/String, kotlinx.serialization.json/JsonObject>? // io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard.trustedExtensionsInfo|trustedExtensionsInfo(kotlin.Int;kotlin.String?){}[0]
+}
+
 final class io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore : io.modelcontextprotocol.kotlin.sdk.client/ResponseCacheStore { // io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore|null[0]
     constructor <init>() // io.modelcontextprotocol.kotlin.sdk.client/InMemoryResponseCacheStore.<init>|<init>(){}[0]
 
@@ -130,6 +179,22 @@ final class io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions { // i
     final fun equals(kotlin/Any?): kotlin/Boolean // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ReconnectionOptions.toString|toString(){}[0]
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient : kotlin/AutoCloseable { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient|null[0]
+    constructor <init>(io.ktor.client/HttpClient? = ..., kotlin/Boolean = ...) // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.<init>|<init>(io.ktor.client.HttpClient?;kotlin.Boolean){}[0]
+
+    final fun close() // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.close|close(){}[0]
+    final suspend fun discoverServerCards(io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog): kotlin.collections/List<io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry> // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.discoverServerCards|discoverServerCards(io.modelcontextprotocol.kotlin.sdk.types.servercard.AiCatalog){}[0]
+    final suspend fun fetchAiCatalog(kotlin/String, kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult<io.modelcontextprotocol.kotlin.sdk.types.servercard/AiCatalog> // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.fetchAiCatalog|fetchAiCatalog(kotlin.String;kotlin.String?){}[0]
+    final suspend fun fetchServerCard(kotlin/String, kotlin/String? = ...): io.modelcontextprotocol.kotlin.sdk.client/ServerCardFetchResult<io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard> // io.modelcontextprotocol.kotlin.sdk.client/ServerCardClient.fetchServerCard|fetchServerCard(kotlin.String;kotlin.String?){}[0]
+}
+
+final class io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry { // io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry|null[0]
+    final val identifier // io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry.identifier|{}identifier[0]
+        final fun <get-identifier>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry.identifier.<get-identifier>|<get-identifier>(){}[0]
+    final val result // io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry.result|{}result[0]
+        final fun <get-result>(): kotlin/Result<io.modelcontextprotocol.kotlin.sdk.client/DiscoveredServerCard> // io.modelcontextprotocol.kotlin.sdk.client/ServerCardDiscoveryEntry.result.<get-result>|<get-result>(){}[0]
 }
 
 final class io.modelcontextprotocol.kotlin.sdk.client/SseClientTransport : io.modelcontextprotocol.kotlin.sdk.shared/AbstractClientTransport { // io.modelcontextprotocol.kotlin.sdk.client/SseClientTransport|null[0]
