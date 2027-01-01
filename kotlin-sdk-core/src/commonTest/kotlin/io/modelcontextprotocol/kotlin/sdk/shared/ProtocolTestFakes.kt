@@ -1,6 +1,9 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequest
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
@@ -28,6 +31,9 @@ internal class TestProtocol(options: ProtocolOptions? = null, override val negot
     fun enableConcurrency() {
         enableConcurrentDispatch()
     }
+
+    @OptIn(InternalMcpApi::class)
+    suspend fun answer(id: String, request: InputRequest): InputResponse = answerInputRequest(RequestId(id), request)
 
     override fun onInitializedNotification() {
         initializedNotificationCount++

@@ -238,8 +238,8 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
         )
     }
 
-    suspend fun answer(request: InputRequest): InputResponse {
-        val options = RequestOptions(timeout = INPUT_TIMEOUT)
+    suspend fun answer(request: InputRequest, relatedRequestId: RequestId): InputResponse {
+        val options = RequestOptions(relatedRequestId, timeout = INPUT_TIMEOUT)
         return when (request) {
             is ElicitRequest -> createElicitation(request, options)
             is CreateMessageRequest -> createMessage(request, options)

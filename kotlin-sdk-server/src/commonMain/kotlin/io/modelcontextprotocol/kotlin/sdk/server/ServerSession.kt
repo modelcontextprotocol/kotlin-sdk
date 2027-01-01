@@ -168,7 +168,10 @@ public open class ServerSession(
 
             extra.envelope != null -> replay(request, params) { block(it, extra) }
 
-            else -> repeatWithInput(request.withInput(null, null), { _, input -> clientConnection.answer(input) }) {
+            else -> repeatWithInput(
+                request = request.withInput(null, null),
+                answer = { _, input -> clientConnection.answer(input, extra.requestId) },
+            ) {
                 try {
                     block(it, extra)
                 } catch (e: InputRequiredException) {

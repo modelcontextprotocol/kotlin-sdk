@@ -13,6 +13,9 @@ import io.modelcontextprotocol.kotlin.sdk.server.InputRequiredException
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
+import io.modelcontextprotocol.kotlin.sdk.shared.Transport
+import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
+import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.testing.ChannelTransport
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
@@ -32,12 +35,15 @@ import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InputRequiredResult
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
+import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.Role
 import io.modelcontextprotocol.kotlin.sdk.types.SamplingMessage
@@ -45,7 +51,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.StringSchema
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -56,6 +65,7 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 @OptIn(ExperimentalMcpApi::class)
@@ -146,6 +156,28 @@ class MultiRoundTripTest {
         val result = client.callTool(CallToolRequest(CallToolRequestParams("tool", requestState = "approved")))
 
         result.text() shouldBe "null"
+        client.close()
+    }
+
+    @Test
+    fun `a question over an older protocol version should belong to the tool call`() = runBlocking {
+        val related = CompletableDeferred<RequestId?>()
+        val client = connect(
+            VersionNegotiationMode.Legacy,
+            serverTransport = { transport ->
+                object : Transport by transport {
+                    override suspend fun send(message: JSONRPCMessage, options: TransportSendOptions?) {
+                        if (message is JSONRPCRequest) related.complete(options?.relatedRequestId)
+                        transport.send(message, options)
+                    }
+                }
+            },
+        ) {
+            if (it.params.inputResponses == null) throw InputRequiredException(askFor("name"))
+            text("${currentRequestHandlerExtra()?.requestId}")
+        }
+
+        client.callTool("tool", emptyMap()).text() shouldBe "${related.await()}"
         client.close()
     }
 
@@ -249,6 +281,19 @@ class MultiRoundTripTest {
     }
 
     @Test
+    fun `closing the client should end a call that waits for input`(): Unit = runBlocking {
+        val client = connect { text(ask("Name?")) }
+        client.setRequestHandler<ElicitRequest>(Method.Defined.ElicitationCreate) { _, _ ->
+            client.close()
+            awaitCancellation()
+        }
+
+        val failure = assertFailsWith<McpException> { withTimeout(5.seconds) { client.callTool("tool", emptyMap()) } }
+
+        failure.code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+    }
+
+    @Test
     fun `a call should not ask for input endlessly`() = runBlocking {
         val client = connect { text(ask("Question ${runs.incrementAndGet()}?")) }
 
@@ -288,6 +333,7 @@ private suspend fun connect(
         roots = ClientCapabilities.Roots(),
         elicitation = ClientCapabilities.Elicitation(form = EmptyJsonObject, url = EmptyJsonObject),
     ),
+    serverTransport: (Transport) -> Transport = { it },
     onSession: (ServerSession) -> Unit = {},
     tool: suspend ClientConnection.(CallToolRequest) -> CallToolResult,
 ): Client {
@@ -323,8 +369,8 @@ private suspend fun connect(
         }
     }
 
-    val (clientTransport, serverTransport) = ChannelTransport.createLinkedPair()
-    onSession(server.createSession(serverTransport))
+    val (clientTransport, linkedTransport) = ChannelTransport.createLinkedPair()
+    onSession(server.createSession(serverTransport(linkedTransport)))
     client.connect(clientTransport)
     return client
 }

@@ -561,6 +561,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         onClose()
 
         val error = McpException(RPCError.ErrorCode.CONNECTION_CLOSED, "Connection closed")
+        connection.closed.completeExceptionally(error)
         for (handler in handlersToNotify) {
             handler(null, error)
         }
@@ -1348,8 +1349,10 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             meta = request.params?.meta,
         )
         return withContext(connection.handlerScope.coroutineContext.minusKey(Job)) {
-            handler(request.toJSON().copy(id = id), extra) as? InputResponse
-                ?: error("The handler for ${request.method.value} returned no input response")
+            connection.executionSemaphore.withPermit {
+                handler(request.toJSON().copy(id = id), extra) as? InputResponse
+                    ?: error("The handler for ${request.method.value} returned no input response")
+            }
         }
     }
 
@@ -1368,12 +1371,15 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                     message = "${request.method.value} still requires input after $MAX_INPUT_ROUNDS rounds",
                 )
             }
+            val connection = connectionRef.value ?: error("Not connected")
             val inputRequests = result.inputRequests.orEmpty()
-            if (inputRequests.isEmpty()) delay(STATE_ONLY_ROUND_DELAY)
             val inputResponses = coroutineScope {
+                val closing = launch { connection.closed.await() }
+                if (inputRequests.isEmpty()) delay(STATE_ONLY_ROUND_DELAY)
                 inputRequests
                     .mapValues { (key, inputRequest) -> async { answer(RequestId(key), inputRequest) } }
                     .mapValues { (_, response) -> response.await() }
+                    .also { closing.cancel() }
             }
             result = send(request.withInput(inputResponses.ifEmpty { null }, result.requestState))
         }
@@ -1451,5 +1457,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
 
         /** In-flight request handler jobs, for `notifications/cancelled`. */
         val inFlightRequestJobs: AtomicRef<PersistentMap<RequestId, Job>> = atomic(persistentMapOf())
+
+        val closed = CompletableDeferred<Nothing>()
     }
 }
