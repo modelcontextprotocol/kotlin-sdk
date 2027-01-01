@@ -391,7 +391,6 @@ class RequestScopedLifecycleTest {
         )
         client.setNotificationHandler<LoggingMessageNotification>(Method.Defined.NotificationsMessage) {
             onLog(it.params.level)
-            CompletableDeferred(Unit)
         }
 
         val (clientTransport, serverTransport) = ChannelTransport.createLinkedPair()

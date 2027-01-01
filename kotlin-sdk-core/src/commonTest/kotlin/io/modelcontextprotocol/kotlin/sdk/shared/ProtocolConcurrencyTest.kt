@@ -98,7 +98,6 @@ class ProtocolConcurrencyTest {
         var userHandlerCalled = false
         protocol.setNotificationHandler<InitializedNotification>(Method.Defined.NotificationsInitialized) {
             userHandlerCalled = true
-            COMPLETED
         }
 
         transport.deliver(JSONRPCNotification(method = Method.Defined.NotificationsInitialized.value))

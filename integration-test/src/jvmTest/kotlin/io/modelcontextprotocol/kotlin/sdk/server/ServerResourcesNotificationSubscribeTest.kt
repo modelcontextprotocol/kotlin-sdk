@@ -8,7 +8,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequestParams
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.untilAsserted
@@ -26,7 +25,6 @@ class ServerResourcesNotificationSubscribeTest : AbstractServerFeaturesTest() {
         val updatedUris = ConcurrentLinkedQueue<String>()
         client.setNotificationHandler<ResourceUpdatedNotification>(NotificationsResourcesUpdated) {
             updatedUris.add(it.params.uri)
-            CompletableDeferred(Unit)
         }
         val uris = listOf("test://resource1", "test://resource2")
         uris.forEach { client.subscribeResource(SubscribeRequest(SubscribeRequestParams(uri = it))) }

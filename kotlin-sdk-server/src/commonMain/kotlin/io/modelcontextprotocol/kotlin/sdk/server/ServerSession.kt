@@ -34,7 +34,6 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
@@ -128,7 +127,6 @@ public open class ServerSession(
         }
         setNotificationHandler<InitializedNotification>(Defined.NotificationsInitialized) {
             pendingInitializedCallbacks.getAndSet(null)?.forEach { callback -> callback() }
-            CompletableDeferred(Unit)
         }
 
         // Logging level handler

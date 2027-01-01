@@ -37,7 +37,6 @@ class ClientConnectionTest : AbstractServerFeaturesTest() {
         val deferred = CompletableDeferred<T>()
         client.setNotificationHandler<T>(method) {
             deferred.complete(it)
-            CompletableDeferred(Unit)
         }
         return deferred
     }

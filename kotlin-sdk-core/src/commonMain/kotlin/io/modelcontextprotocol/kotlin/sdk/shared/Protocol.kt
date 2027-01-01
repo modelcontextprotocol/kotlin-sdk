@@ -58,7 +58,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -313,8 +312,6 @@ private fun JSONRPCRequest.requestMeta(): RequestMeta? =
 private fun eraOf(meta: RequestMeta?): ProtocolEra =
     if (meta?.get(PROTOCOL_VERSION_META_KEY) != null) ProtocolEra.Modern else ProtocolEra.Legacy
 
-internal val COMPLETED = CompletableDeferred(Unit).also { it.complete(Unit) }
-
 /** Cap on how many recently-cancelled outbound request ids are remembered to quiet late responses/progress. */
 private const val CANCELLED_REQUEST_IDS_REMEMBERED = 256
 
@@ -422,12 +419,10 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     init {
         setNotificationHandler<CancelledNotification>(Method.Defined.NotificationsCancelled) { notification ->
             handleCancelledNotification(notification)
-            COMPLETED
         }
 
         setNotificationHandler<ProgressNotification>(Method.Defined.NotificationsProgress) { notification ->
             onProgress(notification)
-            COMPLETED
         }
 
         setRequestHandler<PingRequest>(Method.Defined.Ping) { _, _ ->
@@ -463,6 +458,10 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      * subclass bookkeeping cannot be disabled by replacing or omitting the handler.
      */
     protected open suspend fun onNotificationRouted(notification: JSONRPCNotification) {}
+
+    @InternalMcpApi
+    protected open fun notificationHandlerFor(method: String): (suspend (JSONRPCNotification) -> Unit)? =
+        notificationHandlers[method]
 
     /**
      * Attaches to the given transport, starts it, and starts listening for messages.
@@ -664,10 +663,11 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         job.cancel("Cancelled by peer: ${notification.params.reason ?: "unknown"}")
     }
 
+    @OptIn(InternalMcpApi::class)
     private suspend fun onNotification(notification: JSONRPCNotification) {
         logger.trace { "Received notification: ${notification.method}" }
 
-        val handler = notificationHandlers[notification.method] ?: fallbackNotificationHandler
+        val handler = notificationHandlerFor(notification.method) ?: fallbackNotificationHandler
 
         if (handler == null) {
             logger.trace { "No handler found for notification: ${notification.method}" }
@@ -1332,26 +1332,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      * code degrades connection liveness. Replacing `notifications/cancelled` in particular disables
      * inbound request cancellation entirely, since that handler is what cancels the running job.
      */
-    public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
-        _notificationHandlers.update { current ->
-            current.putting(method.value) {
-                @Suppress("UNCHECKED_CAST")
-                handler(it.fromJSON() as T)
-            }
-        }
-    }
-
-    /**
-     * Registers a suspending notification handler. It runs in the coroutine that dispatches the notification,
-     * so it is cancelled when the connection closes, and a failure is reported to [onError].
-     *
-     * Like [setNotificationHandler], this replaces any previous notification handler for the same method.
-     */
-    @InternalMcpApi
-    protected fun <T : Notification> setSuspendNotificationHandler(
-        method: Method,
-        handler: suspend (notification: T) -> Unit,
-    ) {
+    @OptIn(InternalMcpApi::class)
+    public fun <T : Notification> setNotificationHandler(method: Method, handler: suspend (notification: T) -> Unit) {
         _notificationHandlers.update { current ->
             current.putting(method.value) {
                 @Suppress("UNCHECKED_CAST")

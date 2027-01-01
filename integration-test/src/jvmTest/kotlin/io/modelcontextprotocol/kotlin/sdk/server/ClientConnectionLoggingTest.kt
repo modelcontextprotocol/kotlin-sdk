@@ -32,7 +32,6 @@ class ClientConnectionLoggingTest : AbstractServerFeaturesTest() {
         val notificationReceived = CompletableDeferred<LoggingMessageNotification>()
         client.setNotificationHandler<LoggingMessageNotification>(Method.Defined.NotificationsMessage) {
             notificationReceived.complete(it)
-            CompletableDeferred(Unit)
         }
 
         val expectedLevel = LoggingLevel.Info
@@ -61,7 +60,6 @@ class ClientConnectionLoggingTest : AbstractServerFeaturesTest() {
         val receivedMessages = CopyOnWriteArrayList<LoggingMessageNotification>()
         client.setNotificationHandler<LoggingMessageNotification>(Method.Defined.NotificationsMessage) {
             receivedMessages.add(it)
-            CompletableDeferred(Unit)
         }
 
         client.setLoggingLevel(minLevel)

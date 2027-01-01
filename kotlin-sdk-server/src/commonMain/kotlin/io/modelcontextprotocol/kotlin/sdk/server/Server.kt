@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.encodeURLPathPart
 import io.ktor.util.sha256
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.utils.warnIfInvalidToolName
 import io.modelcontextprotocol.kotlin.sdk.shared.ProtocolOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
@@ -27,6 +28,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
 import io.modelcontextprotocol.kotlin.sdk.types.GetSkillRequest
 import io.modelcontextprotocol.kotlin.sdk.types.GetSkillResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourceTemplatesRequest
@@ -68,12 +70,15 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolExecution
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.UrlElicitationRequiredException
+import io.modelcontextprotocol.kotlin.sdk.types.fromJSON
 import io.modelcontextprotocol.kotlin.sdk.utils.MatchResult
 import io.modelcontextprotocol.kotlin.sdk.utils.PathSegmentTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcher
 import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcherFactory
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.update
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -201,6 +206,9 @@ public open class Server(
 
     private val sessionRegistry = ServerSessionRegistry()
 
+    private val sharedNotificationHandlers =
+        atomic(persistentMapOf<String, suspend ClientConnection.(Notification) -> Unit>())
+
     private val toolRegistry = FeatureRegistry<RegisteredTool>("Tool").apply {
         if (options.capabilities.tools?.listChanged ?: false) {
             addListener(notificationService.toolListChangedListener)
@@ -293,10 +301,19 @@ public open class Server(
      *   its originating request, and one arriving unrelated would also commit the SSE stream early
      *   and lock its status. Such a session is unsubscribed and emits none.
      */
-    @OptIn(ExperimentalMcpApi::class)
+    @OptIn(ExperimentalMcpApi::class, InternalMcpApi::class)
     internal suspend fun createSession(transport: Transport, subscribeToFeatureNotifications: Boolean): ServerSession {
         val instructions = instructionsProvider?.invoke()
-        val session = ServerSession(serverInfo, options, instructions)
+        val session = object : ServerSession(serverInfo, options, instructions) {
+            override fun notificationHandlerFor(method: String): (suspend (JSONRPCNotification) -> Unit)? {
+                val sessionHandler = super.notificationHandlerFor(method)
+                val serverHandler = sharedNotificationHandlers.value[method] ?: return sessionHandler
+                return { notification ->
+                    sessionHandler?.invoke(notification)
+                    clientConnection.serverHandler(notification.fromJSON())
+                }
+            }
+        }
 
         // Discovery is what replaces the initialize handshake, so every server answers it — there is
         // no capability to gate it on, and a server that did not would be undiscoverable.
@@ -1139,27 +1156,32 @@ public open class Server(
 
     // Start the notification handling section
 
-    /** Registers a notification [handler] for the given [method] on all active sessions. */
-    public fun <T : Notification> setNotificationHandler(method: Method, handler: (notification: T) -> Deferred<Unit>) {
-        sessions.forEach { (_, session) ->
-            session.setNotificationHandler(method, handler)
+    /** Registers a notification [handler] for the given [method] on all sessions, including those created later. */
+    public fun <T : Notification> setNotificationHandler(
+        method: Method,
+        handler: suspend ClientConnection.(notification: T) -> Unit,
+    ) {
+        sharedNotificationHandlers.update { current ->
+            current.putting(method.value) {
+                @Suppress("UNCHECKED_CAST")
+                handler(it as T)
+            }
         }
     }
 
-    /** Removes the notification handler for the given [method] from all active sessions. */
+    /** Removes the notification handler registered for the given [method] on all sessions. */
     public fun removeNotificationHandler(method: Method) {
-        sessions.forEach { (_, session) ->
-            session.removeNotificationHandler(method)
-        }
+        sharedNotificationHandlers.update { it.removing(method.value) }
     }
 
     /** Registers a notification [handler] for the given [method] on a specific session. */
     public fun <T : Notification> setNotificationHandler(
         sessionId: String,
         method: Method,
-        handler: (notification: T) -> Deferred<Unit>,
+        handler: suspend ClientConnection.(notification: T) -> Unit,
     ) {
-        sessionRegistry.getSessionOrNull(sessionId)?.setNotificationHandler(method, handler)
+        val session = sessionRegistry.getSessionOrNull(sessionId) ?: return
+        session.setNotificationHandler<T>(method) { session.clientConnection.handler(it) }
     }
 
     /** Removes the notification handler for the given [method] from a specific session. */
