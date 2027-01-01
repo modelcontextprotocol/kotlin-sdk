@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
@@ -109,6 +110,24 @@ class StreamableHttpClientTransportIntegrationTest {
         },
     ) { client ->
         client.ping()
+    }
+
+    @Test
+    fun `client reports a GET SSE redirect to another origin through onError`() {
+        val otherOrigin = "http://localhost:1$MCP_PATH"
+        val error = CompletableDeferred<Throwable>()
+        withConnectedClient(
+            getRoute = {
+                get(MCP_PATH) {
+                    call.response.header(HttpHeaders.Location, otherOrigin)
+                    call.respond(HttpStatusCode.TemporaryRedirect)
+                }
+            },
+            configureTransport = { onError { error.complete(it) } },
+        ) {
+            withTimeout(5.seconds) { error.await() }.message shouldBe "Streamable HTTP error: " +
+                "Redirect to $otherOrigin not followed; use that URL as the endpoint if it is the intended server"
+        }
     }
 
     @Test
@@ -296,6 +315,7 @@ class StreamableHttpClientTransportIntegrationTest {
         getRoute: Route.() -> Unit,
         postRoute: Route.() -> Unit = { mcpPostRoute() },
         configure: Client.() -> Unit = {},
+        configureTransport: StreamableHttpClientTransport.() -> Unit = {},
         block: suspend (Client) -> Unit,
     ) = runIntegrationTest(timeout = 20.seconds) {
         val server = embeddedServer(ServerCIO, host = HOST, port = 0) {
@@ -307,7 +327,8 @@ class StreamableHttpClientTransportIntegrationTest {
         val httpClient = HttpClient(ClientCIO) { install(SSE) }
         val client = Client(Implementation("test-client", "1.0.0")).apply(configure)
         try {
-            client.connect(StreamableHttpClientTransport(httpClient, "http://$HOST:${server.actualPort()}$MCP_PATH"))
+            val url = "http://$HOST:${server.actualPort()}$MCP_PATH"
+            client.connect(StreamableHttpClientTransport(httpClient, url).apply(configureTransport))
             block(client)
         } finally {
             client.close()
