@@ -212,7 +212,7 @@ private suspend fun ApplicationCall.commitSse(transport: SingleExchangeTransport
             val next = withTimeoutOrNull(SSE_PING_INTERVAL) {
                 select<JSONRPCMessage?> {
                     // Same bias as above: drain what the handler emitted before ending the stream.
-                    transport.notifications.onReceive { it }
+                    transport.notifications.onReceiveCatching { it.getOrNull() ?: transport.outcome.await() }
                     transport.outcome.onAwait { it }
                 }
             }

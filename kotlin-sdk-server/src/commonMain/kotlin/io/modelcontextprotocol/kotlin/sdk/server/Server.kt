@@ -45,6 +45,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.Notification
 import io.modelcontextprotocol.kotlin.sdk.types.Prompt
 import io.modelcontextprotocol.kotlin.sdk.types.PromptArgument
+import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceDirectoryResult
@@ -52,19 +53,26 @@ import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import io.modelcontextprotocol.kotlin.sdk.types.Resource
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceContents
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceTemplate
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.ResultMeta
 import io.modelcontextprotocol.kotlin.sdk.types.SKILLS_EXTENSION_ID
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.Skill
 import io.modelcontextprotocol.kotlin.sdk.types.SkillResource
 import io.modelcontextprotocol.kotlin.sdk.types.SkillResources
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionFilter
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsAcknowledgedNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.SubscriptionsListenRequest
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolExecution
+import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.UrlElicitationRequiredException
@@ -75,6 +83,8 @@ import io.modelcontextprotocol.kotlin.sdk.utils.ResourceTemplateMatcherFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -353,6 +363,13 @@ public open class Server(
                     null
                 }
             }
+        }
+
+        if (options.capabilities.offersSubscriptions) {
+            session.setRequestHandler<SubscriptionsListenRequest>(Method.Defined.SubscriptionsListen) { listen, extra ->
+                handleListen(session, listen, extra)
+            }
+            session.offerToListenStreams = notificationService::offerToListenStreams
         }
 
         val skills = options.capabilities.extensions?.get(SKILLS_EXTENSION_ID)
@@ -843,6 +860,32 @@ public open class Server(
         }
     }
 
+    private suspend fun handleListen(
+        session: ServerSession,
+        request: SubscriptionsListenRequest,
+        extra: RequestHandlerExtra,
+    ): EmptyResult {
+        val id = extra.requestId
+        val honored = request.params.notifications.honoredBy(options.capabilities)
+        val subscription = ListenSubscription(honored, currentCoroutineContext().job)
+        if (!notificationService.openSubscription(session, subscription)) {
+            throw McpException(RPCError.ErrorCode.INTERNAL_ERROR, "Subscription limit reached")
+        }
+        try {
+            extra.sendNotification(
+                SubscriptionsAcknowledgedNotification(
+                    SubscriptionsAcknowledgedNotificationParams(notifications = honored, meta = subscriptionMeta(id)),
+                ),
+            )
+            if (honored != SubscriptionFilter()) {
+                subscription.forward { extra.sendNotification(it.taggedWith(id)) }
+            }
+        } finally {
+            notificationService.closeSubscription(session, subscription)
+        }
+        return EmptyResult(meta = ResultMeta(subscriptionMeta(id)))
+    }
+
     private fun handleListTools(): ListToolsResult {
         val toolList = tools.values.map { it.tool }
         return ListToolsResult(tools = toolList, nextCursor = null)
@@ -1124,6 +1167,47 @@ public open class Server(
      */
     public suspend fun sendPromptListChanged(sessionId: String) {
         clientConnection(sessionId).sendPromptListChanged()
+    }
+
+    /**
+     * Notifies the clients subscribed to the resource in [notification] that it has changed.
+     *
+     * @param notification Details of the updated resource.
+     * @throws IllegalStateException If the server does not support resources.
+     */
+    public fun sendResourceUpdated(notification: ResourceUpdatedNotification) {
+        checkNotNull(options.capabilities.resources) { "Server does not support resources capability." }
+        notificationService.emit(notification)
+    }
+
+    /**
+     * Notifies all clients that the list of resources has changed.
+     *
+     * @throws IllegalStateException If the server does not support resources.
+     */
+    public fun sendResourceListChanged() {
+        checkNotNull(options.capabilities.resources) { "Server does not support resources capability." }
+        notificationService.emit(ResourceListChangedNotification())
+    }
+
+    /**
+     * Notifies all clients that the list of tools has changed.
+     *
+     * @throws IllegalStateException If the server does not support tools.
+     */
+    public fun sendToolListChanged() {
+        checkNotNull(options.capabilities.tools) { "Server does not support tools capability." }
+        notificationService.emit(ToolListChangedNotification())
+    }
+
+    /**
+     * Notifies all clients that the list of prompts has changed.
+     *
+     * @throws IllegalStateException If the server does not support prompts.
+     */
+    public fun sendPromptListChanged() {
+        checkNotNull(options.capabilities.prompts) { "Server does not support prompts capability." }
+        notificationService.emit(PromptListChangedNotification())
     }
 
     /**

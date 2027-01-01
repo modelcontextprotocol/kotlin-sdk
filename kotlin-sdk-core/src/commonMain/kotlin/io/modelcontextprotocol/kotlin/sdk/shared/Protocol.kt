@@ -573,7 +573,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             // and cancel even a handler still parked on admission.
             registerInFlight(connection, request.id, coroutineContext.job)
             try {
-                if (bypass) {
+                if (bypass || request.method == Method.Defined.SubscriptionsListen.value) {
                     onRequest(request, connection, trackCancellation = true)
                 } else {
                     connection.executionSemaphore.withPermit {
@@ -1089,7 +1089,15 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      * Do not use this method to emit notifications! Use notification() instead.
      */
     @OptIn(InternalMcpApi::class)
-    public suspend fun <T : RequestResult> request(request: Request, options: RequestOptions? = null): T {
+    public suspend fun <T : RequestResult> request(request: Request, options: RequestOptions? = null): T =
+        request(request, options, onSending = null)
+
+    @InternalMcpApi
+    protected suspend fun <T : RequestResult> request(
+        request: Request,
+        options: RequestOptions?,
+        onSending: ((id: RequestId, response: Deferred<T>) -> Unit)?,
+    ): T {
         logger.trace { "Sending request: ${request.method}" }
         val result = CompletableDeferred<T>()
         val connection = connectionRef.value ?: error("Not connected")
@@ -1171,7 +1179,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             _responseHandlers.update { current -> current.removing(jsonRpcRequestId) }
             _progressHandlers.update { current -> current.removing(jsonRpcRequestId) }
 
-            if (notifyPeer) {
+            if (notifyPeer && connectionRef.value === connection) {
                 val notification = CancelledNotification(
                     params = CancelledNotificationParams(
                         requestId = jsonRpcRequestId,
@@ -1192,6 +1200,7 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
 
         val timeout = options?.timeout ?: DEFAULT_REQUEST_TIMEOUT
         try {
+            onSending?.invoke(jsonRpcRequestId, result)
             val response = withTimeoutOrNull(timeout) {
                 logger.trace { "Sending request message with id: $jsonRpcRequestId" }
                 transport.send(jsonRpcRequest, options)

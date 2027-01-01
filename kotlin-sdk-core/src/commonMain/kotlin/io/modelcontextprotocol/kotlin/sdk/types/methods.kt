@@ -26,8 +26,8 @@ public sealed interface Method {
      * request-scoped lifecycle `notifications/cancelled` travels only over stdio — over HTTP,
      * closing the response stream *is* cancellation — while `notifications/progress` and
      * `notifications/message` flow server-to-client on the originating request's response stream
-     * only. The three `list_changed` notifications keep their types but have no request-scoped
-     * delivery channel until `subscriptions/listen` lands, so a request-scoped server emits none.
+     * only. The three `list_changed` notifications and `notifications/resources/updated` travel
+     * only on a `subscriptions/listen` stream whose filter asked for them.
      */
     @Serializable
     public enum class Defined(override val value: String, internal val eras: Set<ProtocolEra>) : Method {
@@ -39,18 +39,20 @@ public sealed interface Method {
         ResourcesRead("resources/read", BOTH),
         ResourcesSubscribe("resources/subscribe", LEGACY_ONLY),
         ResourcesUnsubscribe("resources/unsubscribe", LEGACY_ONLY),
+        SubscriptionsListen("subscriptions/listen", MODERN_ONLY),
         PromptsList("prompts/list", BOTH),
         PromptsGet("prompts/get", BOTH),
         NotificationsCancelled("notifications/cancelled", BOTH),
         NotificationsInitialized("notifications/initialized", LEGACY_ONLY),
         NotificationsProgress("notifications/progress", BOTH),
         NotificationsMessage("notifications/message", BOTH),
-        NotificationsResourcesUpdated("notifications/resources/updated", LEGACY_ONLY),
+        NotificationsResourcesUpdated("notifications/resources/updated", BOTH),
         NotificationsResourcesListChanged("notifications/resources/list_changed", BOTH),
         NotificationsToolsListChanged("notifications/tools/list_changed", BOTH),
         NotificationsRootsListChanged("notifications/roots/list_changed", LEGACY_ONLY),
         NotificationsPromptsListChanged("notifications/prompts/list_changed", BOTH),
         NotificationsElicitationComplete("notifications/elicitation/complete", LEGACY_ONLY),
+        NotificationsSubscriptionsAcknowledged("notifications/subscriptions/acknowledged", MODERN_ONLY),
 
         // Tasks moved out of core into an extension, which needs the extensions capability map.
         NotificationsTasksStatus("notifications/tasks/status", LEGACY_ONLY),
