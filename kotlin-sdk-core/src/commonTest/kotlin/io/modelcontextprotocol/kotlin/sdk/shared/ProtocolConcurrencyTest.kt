@@ -1,6 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -15,6 +16,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -26,6 +29,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -251,6 +255,47 @@ class ProtocolConcurrencyTest {
         responsesOn(transport) shouldBe emptyList()
         errorsOn(transport) shouldBe emptyList()
         pending.await().code shouldBe RPCError.ErrorCode.CONNECTION_CLOSED
+    }
+
+    @Test
+    fun `awaitClosed waits for running handlers`() = runTest {
+        for (concurrent in listOf(true, false)) {
+            val (protocol, transport) = connected(concurrent = concurrent)
+            var handlerFinished = false
+            protocol.fallbackRequestHandler = { _, _ ->
+                withContext(NonCancellable) { delay(1.seconds) }
+                handlerFinished = true
+                EmptyResult()
+            }
+            launch { transport.deliver(JSONRPCRequest(id = RequestId(1L), method = "test/slow")) }
+            runCurrent()
+
+            protocol.close()
+            protocol.awaitClosed()
+
+            withClue("concurrent = $concurrent") { handlerFinished shouldBe true }
+        }
+    }
+
+    @Test
+    fun `awaitClosed returns after onClose when the transport signals twice`() = runTest {
+        val events = mutableListOf<String>()
+        val transport = RecordingTransport()
+        val protocol = object : TestProtocol() {
+            override fun onClose() {
+                transport.closeCallback?.invoke()
+                events += "onClose"
+            }
+        }
+        protocol.connect(transport)
+        launch(Dispatchers.Unconfined) {
+            protocol.awaitClosed()
+            events += "awaitClosed"
+        }
+
+        protocol.close()
+
+        events shouldBe listOf("onClose", "awaitClosed")
     }
 
     @Test

@@ -75,10 +75,9 @@ public class SseServerTransport(
         @OptIn(InternalCoroutinesApi::class)
         session.coroutineContext.job.invokeOnCompletion {
             if (it != null && it !is CancellationException) {
-                _onError.invoke(it)
-            } else {
-                invokeOnCloseCallback()
+                invokeOnErrorCallback(it)
             }
+            invokeOnCloseCallback()
         }
     }
 

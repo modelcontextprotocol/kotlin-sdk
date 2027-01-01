@@ -335,6 +335,7 @@ private val CONTROL_METHODS: Set<String> = setOf(
  */
 public abstract class Protocol(@PublishedApi internal val options: ProtocolOptions?) {
     private val connectionRef: AtomicRef<Connection?> = atomic(null)
+    private val connectionJob: AtomicRef<Job?> = atomic(null)
 
     /** The active transport, or `null` if not connected. */
     public val transport: Transport?
@@ -489,9 +490,10 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
                     "handler resumptions will run on the transport read loop and may block unrelated messages"
             }
         }
+        val job = Job()
         val connection = Connection(
             transport = transport,
-            handlerScope = CoroutineScope(SupervisorJob() + handlerContext + CoroutineName("McpProtocol")),
+            handlerScope = CoroutineScope(SupervisorJob(job) + handlerContext + CoroutineName("McpProtocol")),
             executionSemaphore = Semaphore(maxConcurrent),
             maxInFlightHandlers = maxInFlight,
         )
@@ -499,9 +501,19 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             connection.handlerScope.cancel()
             error("Protocol is already connected; close() the current connection before connecting a new transport")
         }
+        connectionJob.value = job
 
         transport.onClose {
-            doClose(connection)
+            // A stale onClose from a previous transport must not tear down the successor connection.
+            if (!connectionRef.compareAndSet(connection, null)) {
+                logger.trace { "Ignoring close signal from a stale transport" }
+                return@onClose
+            }
+            try {
+                doClose(connection)
+            } finally {
+                job.complete()
+            }
         }
 
         transport.onError {
@@ -509,16 +521,21 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
         }
 
         transport.onMessage { message ->
-            if (connectionRef.value !== connection) {
-                logger.trace { "Dropping message received after close: ${message::class.simpleName}" }
-                return@onMessage
-            }
-            when (message) {
-                is JSONRPCResponse -> onResponse(message, null)
-                is JSONRPCRequest -> dispatchRequest(connection, message)
-                is JSONRPCNotification -> dispatchNotification(connection, message)
-                is JSONRPCError -> onResponse(null, message)
-                is JSONRPCEmptyMessage -> Unit
+            val delivery = Job(job)
+            try {
+                if (connectionRef.value !== connection) {
+                    logger.trace { "Dropping message received after close: ${message::class.simpleName}" }
+                    return@onMessage
+                }
+                when (message) {
+                    is JSONRPCResponse -> onResponse(message, null)
+                    is JSONRPCRequest -> dispatchRequest(connection, message)
+                    is JSONRPCNotification -> dispatchNotification(connection, message)
+                    is JSONRPCError -> onResponse(null, message)
+                    is JSONRPCEmptyMessage -> Unit
+                }
+            } finally {
+                delivery.complete()
             }
         }
 
@@ -529,18 +546,13 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             // Roll back so the Protocol can be reconnected after a failed start; idempotent with
             // a transport-initiated doClose (both CAS on the same connection).
             if (connectionRef.compareAndSet(connection, null)) {
-                connection.handlerScope.cancel()
+                job.cancel()
             }
             throw cause
         }
     }
 
     private fun doClose(connection: Connection) {
-        // A stale onClose from a previous transport must not tear down the successor connection.
-        if (!connectionRef.compareAndSet(connection, null)) {
-            logger.trace { "Ignoring close signal from a stale transport" }
-            return
-        }
         val handlersToNotify = _responseHandlers.getAndSet(persistentMapOf()).values.toList()
         _progressHandlers.getAndSet(persistentMapOf())
         recentlyCancelledRequestIds.getAndSet(persistentListOf())
@@ -1062,6 +1074,11 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      */
     public suspend fun close() {
         transport?.close()
+    }
+
+    /** Suspends until the connection is closed and its handlers have finished. */
+    public suspend fun awaitClosed() {
+        connectionJob.value?.join()
     }
 
     /**
