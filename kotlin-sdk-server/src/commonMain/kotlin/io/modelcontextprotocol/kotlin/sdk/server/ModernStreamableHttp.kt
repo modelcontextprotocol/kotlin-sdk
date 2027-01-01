@@ -5,6 +5,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.auth.principal
 import io.ktor.server.http.HttpRequestCloseHandlerKey
 import io.ktor.server.request.ApplicationRequest
 import io.ktor.server.request.httpVersion
@@ -14,7 +15,9 @@ import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.response.respondText
 import io.ktor.utils.io.InternalAPI
 import io.ktor.utils.io.writeString
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestPrincipal
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
@@ -52,6 +55,7 @@ private val logger = KotlinLogging.logger {}
 private val SSE_PING_INTERVAL: Duration = 15.seconds
 
 /** Serves one request-scoped POST end to end, and answers with JSON or SSE as the handler dictates. */
+@OptIn(InternalMcpApi::class)
 internal suspend fun ApplicationCall.serveModernRequest(request: JSONRPCRequest, server: Server) {
     val transport = SingleExchangeTransport(request.id)
     // A request-scoped session serves one exchange and emits nothing that is not its own answer, so
@@ -72,7 +76,7 @@ internal suspend fun ApplicationCall.serveModernRequest(request: JSONRPCRequest,
             // Delivery blocks until the handler answers, so it gets its own coroutine: the deferral
             // below has to watch the handler rather than wait behind it. Closing the response
             // cancels this scope, which cancels the handler — on this wire that *is* cancellation.
-            val delivery = launch { transport.deliver(request) }
+            val delivery = launch(RequestPrincipal(request, principal<Any>())) { transport.deliver(request) }
             respondModern(transport, delivery)
         }
     } catch (e: CancellationException) {

@@ -11,6 +11,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.application.isHandled
 import io.ktor.server.application.pluginOrNull
+import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.request.ApplicationRequest
 import io.ktor.server.request.header
@@ -540,14 +541,15 @@ private fun ApplicationRequest.sessionId(): String? = header(MCP_SESSION_ID_HEAD
 
 /**
  * Runs [block] with the transport of the session named by the `Mcp-Session-Id` header, keeping that session from
- * expiring until [block] returns. Rejects the call when the header is missing or names no open session.
+ * expiring until [block] returns. Rejects the call when the header is missing or names no open session of its
+ * principal.
  */
 private suspend fun ApplicationCall.withStreamableSession(
     sessions: StreamableHttpSessionManager<StreamableHttpServerTransport>,
     block: suspend (StreamableHttpServerTransport) -> Unit,
 ) {
     val sessionId = sessionIdOrReject() ?: return
-    if (!sessions.withSession(sessionId, block)) rejectSessionNotFound()
+    if (!sessions.withSession(sessionId, { it.admits(this) }, block)) rejectSessionNotFound()
 }
 
 /** Returns the `Mcp-Session-Id` header, or answers `400 Bad Request` and returns `null` when it is missing. */
@@ -639,17 +641,18 @@ private fun Route.installCancelCallOnClose() {
  */
 private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<StreamableHttpServerTransport>) {
     val guard = createRouteScopedPlugin("MCP-StreamableHttpGetSessionGuard") {
-        onCall { call ->
-            if (call.request.httpMethod != HttpMethod.Get || call.isHandled) return@onCall
-            if (!call.validateAcceptsEventStream()) return@onCall
-            val sessionId = call.sessionIdOrReject() ?: return@onCall
+        // After authentication: the session check compares the caller's principal.
+        on(AuthenticationChecked) { call ->
+            if (call.request.httpMethod != HttpMethod.Get || call.isHandled) return@on
+            if (!call.validateAcceptsEventStream()) return@on
+            val sessionId = call.sessionIdOrReject() ?: return@on
             // Touched so that the session cannot expire before sse {} runs.
-            val transport = sessions.touch(sessionId)
+            val transport = sessions.touch(sessionId) { it.admits(call) }
             if (transport == null) {
                 call.rejectSessionNotFound()
-                return@onCall
+                return@on
             }
-            if (!transport.validateProtocolVersion(call)) return@onCall
+            if (!transport.validateProtocolVersion(call)) return@on
             call.response.header(MCP_SESSION_ID_HEADER, sessionId)
         }
     }

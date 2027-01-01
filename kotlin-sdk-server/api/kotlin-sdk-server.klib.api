@@ -189,6 +189,8 @@ final class io.modelcontextprotocol.kotlin.sdk.server/StreamableHttpServerTransp
 
 final class io.modelcontextprotocol.kotlin.sdk.server/WebSocketMcpServerTransport : io.modelcontextprotocol.kotlin.sdk.shared/WebSocketMcpTransport { // io.modelcontextprotocol.kotlin.sdk.server/WebSocketMcpServerTransport|null[0]
     constructor <init>(io.ktor.server.websocket/WebSocketServerSession) // io.modelcontextprotocol.kotlin.sdk.server/WebSocketMcpServerTransport.<init>|<init>(io.ktor.server.websocket.WebSocketServerSession){}[0]
+
+    final fun onMessage(kotlin.coroutines/SuspendFunction1<io.modelcontextprotocol.kotlin.sdk.types/JSONRPCMessage, kotlin/Unit>) // io.modelcontextprotocol.kotlin.sdk.server/WebSocketMcpServerTransport.onMessage|onMessage(kotlin.coroutines.SuspendFunction1<io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage,kotlin.Unit>){}[0]
 }
 
 open class io.modelcontextprotocol.kotlin.sdk.server/Server { // io.modelcontextprotocol.kotlin.sdk.server/Server|null[0]

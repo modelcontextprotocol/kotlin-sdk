@@ -136,6 +136,22 @@ class StreamableHttpSessionManagerTest {
     }
 
     @Test
+    fun `a request the session does not admit leaves its idle timer running`() = runTest {
+        val sessions = sessionManager()
+        sessions.openIdleSession("session")
+        var ran = false
+
+        timeSource += idleTimeout - 1.milliseconds
+        sessions.withSession("session", admits = { false }) { ran = true } shouldBe false
+        sessions.touch("session") { false } shouldBe null
+        ran shouldBe false
+
+        timeSource += 1.milliseconds
+        sessions.closeExpiredSessions()
+        ("session" in sessions) shouldBe false
+    }
+
+    @Test
     fun `an unknown or removed session cannot be reached`() = runTest {
         val sessions = sessionManager()
         var ran = false

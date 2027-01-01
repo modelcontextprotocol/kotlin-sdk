@@ -302,5 +302,6 @@ public final class io/modelcontextprotocol/kotlin/sdk/server/WebSocketMcpKtorSer
 public final class io/modelcontextprotocol/kotlin/sdk/server/WebSocketMcpServerTransport : io/modelcontextprotocol/kotlin/sdk/shared/WebSocketMcpTransport {
 	public fun <init> (Lio/ktor/server/websocket/WebSocketServerSession;)V
 	public synthetic fun getSession ()Lio/ktor/websocket/WebSocketSession;
+	public fun onMessage (Lkotlin/jvm/functions/Function2;)V
 }
 
