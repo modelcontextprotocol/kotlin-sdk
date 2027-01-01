@@ -952,7 +952,8 @@ it, or it expires. A session expires after `sessionIdleTimeout` (30 minutes by d
 then receives `404 Not Found` and has to initialize a new session. An open GET stream does not keep a session alive
 (expiry closes the stream too), so a client that only listens for notifications should send `ping` requests. At most
 `maxSessions` sessions (10,000 by default) are open at once; while that many are open, a request that would open another
-one receives `503 Service Unavailable`. Any request other than `initialize` that carries no `Mcp-Session-Id`, a plain
+one receives `503 Service Unavailable`. An `initialize` request whose parameters would take more than about 32 KB of
+memory receives `413 Payload Too Large`. Any request other than `initialize` that carries no `Mcp-Session-Id`, a plain
 `GET /mcp` included, receives `400 Bad Request`, so point health checks at a separate route. Size both limits to your
 traffic:
 

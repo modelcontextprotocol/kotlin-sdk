@@ -1,10 +1,12 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headers
 import io.ktor.http.headersOf
 import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.types.CLIENT_CAPABILITIES_META_KEY
@@ -143,6 +145,28 @@ class InboundClassificationTest {
     fun `should refuse a name-bearing request without the name header`() {
         classify(toolCall("add"), modernHeaders(method = "tools/call"))
             .shouldReject(RPCError.ErrorCode.HEADER_MISMATCH, HttpStatusCode.BadRequest)
+    }
+
+    @Test
+    fun `should refuse a name header disagreeing with a name the body leaves unquoted`() {
+        val body = """{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": add, ${envelope()}}}"""
+        classify(body, modernHeaders(method = "tools/call", name = "subtract"))
+            .shouldReject(RPCError.ErrorCode.HEADER_MISMATCH, HttpStatusCode.BadRequest)
+    }
+
+    @Test
+    fun `should refuse a repeated header whose first line agrees with the body`() {
+        val agreeing = modernHeaders(method = "tools/call", name = "add")
+        for (name in agreeing.names()) {
+            withClue(name) {
+                val repeated = headers {
+                    appendAll(agreeing)
+                    append(name, "other")
+                }
+                classify(toolCall("add"), repeated)
+                    .shouldReject(RPCError.ErrorCode.HEADER_MISMATCH, HttpStatusCode.BadRequest)
+            }
+        }
     }
 
     @Test
