@@ -321,7 +321,6 @@ private val CONTROL_METHODS: Set<String> = setOf(
     Method.Defined.Ping.value,
     Method.Defined.NotificationsCancelled.value,
     Method.Defined.NotificationsProgress.value,
-    Method.Defined.NotificationsInitialized.value,
 )
 
 /**
@@ -1264,8 +1263,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      *
      * Handlers may run concurrently after initialization and are cancelled cooperatively, so always
      * re-throw [CancellationException]. Replacing a built-in control-method handler (`ping`,
-     * `notifications/cancelled`, `notifications/progress`, `notifications/initialized`) with slow
-     * code degrades connection liveness.
+     * `notifications/cancelled`, `notifications/progress`) with slow code degrades connection
+     * liveness.
      */
     public inline fun <reified T : Request> setRequestHandler(
         method: Method,
@@ -1328,9 +1327,9 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
      *
      * Handlers may run concurrently after initialization and are cancelled cooperatively, so always
      * re-throw [CancellationException]. Replacing a built-in control-method handler (`ping`,
-     * `notifications/cancelled`, `notifications/progress`, `notifications/initialized`) with slow
-     * code degrades connection liveness. Replacing `notifications/cancelled` in particular disables
-     * inbound request cancellation entirely, since that handler is what cancels the running job.
+     * `notifications/cancelled`, `notifications/progress`) with slow code degrades connection
+     * liveness. Replacing `notifications/cancelled` in particular disables inbound request
+     * cancellation entirely, since that handler is what cancels the running job.
      */
     @OptIn(InternalMcpApi::class)
     public fun <T : Notification> setNotificationHandler(method: Method, handler: suspend (notification: T) -> Unit) {

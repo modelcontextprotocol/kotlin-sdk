@@ -351,6 +351,21 @@ class ProtocolConcurrencyTest {
     }
 
     @Test
+    fun `repeated initialized notifications stay within maxConcurrentHandlers`() = runTest {
+        val (protocol, transport) = connected(maxConcurrentHandlers = 2)
+        var entered = 0
+        protocol.setNotificationHandler<InitializedNotification>(Method.Defined.NotificationsInitialized) {
+            entered += 1
+            awaitCancellation()
+        }
+
+        repeat(3) { transport.deliver(JSONRPCNotification(method = Method.Defined.NotificationsInitialized.value)) }
+        runCurrent()
+
+        entered shouldBe 2
+    }
+
+    @Test
     fun `overflowing notifications are dropped and reported via onError`() = runTest {
         val (protocol, transport) = connected(maxConcurrentHandlers = 1, maxInFlightHandlers = 2)
         // a parked request holds the sole execution permit and one in-flight slot
