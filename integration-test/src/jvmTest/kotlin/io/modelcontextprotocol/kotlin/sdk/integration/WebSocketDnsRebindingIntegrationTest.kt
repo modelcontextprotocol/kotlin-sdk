@@ -41,6 +41,16 @@ class WebSocketDnsRebindingIntegrationTest {
         }
 
     @Test
+    fun `mcpWebSocket with custom allowedOrigins checks Origin against them instead of allowedHosts`() = withServer({
+        mcpWebSocket("/ws", allowedHosts = listOf("api.myapp.com"), allowedOrigins = listOf("https://myapp.com")) {
+            testServer()
+        }
+    }) { port ->
+        handshakeStatus(port, "/ws", host = "api.myapp.com", origin = "https://api.myapp.com") shouldBe 403
+        handshakeStatus(port, "/ws", host = "api.myapp.com", origin = "https://myapp.com") shouldBe 101
+    }
+
+    @Test
     fun `mcpWebSocket with DNS protection disabled allows any Host and Origin`() =
         withServer({ mcpWebSocket(enableDnsRebindingProtection = false) { testServer() } }) { port ->
             handshakeStatus(port, host = "evil.com", origin = "http://evil.com") shouldBe 101
