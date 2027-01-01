@@ -199,9 +199,9 @@ fun runMcpServerUsingStdio() {
     )
 
     runBlocking {
-        server.createSession(transport)
+        val session = server.createSession(transport)
         val done = Job()
-        server.onClose {
+        session.onClose {
             done.complete()
         }
         done.join()
