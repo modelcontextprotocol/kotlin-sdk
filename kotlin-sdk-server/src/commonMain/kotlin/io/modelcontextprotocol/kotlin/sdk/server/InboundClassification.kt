@@ -87,7 +87,7 @@ internal fun classifyInboundRequest(body: JsonElement, headers: Headers): Inboun
     if (body is JsonArray) {
         // Element-wise: a batch is handshake traffic unless some element claims otherwise, and the
         // request-scoped lifecycle has no batching for such an element to belong to.
-        return if (body.any { it is JsonObject && claimOf(it) != null }) {
+        return if (body.any { it is JsonObject && claimOf(it["params"]) != null }) {
             InboundOutcome.Reject(
                 error = RPCError(
                     code = RPCError.ErrorCode.INVALID_REQUEST,
@@ -116,7 +116,7 @@ internal fun classifyInboundRequest(body: JsonElement, headers: Headers): Inboun
     if (idElement != null && id == null) return invalidIdReject()
     if (id == null) return classifyNotification(body, headers)
 
-    val meta = claimOf(body) ?: return noClaim(id, body, headers)
+    val meta = claimOf(body["params"]) ?: return noClaim(id, body, headers)
     val method = body.stringOf("method")
         // A claim on something that is not a request or a notification: no method to route it by.
         ?: return InboundOutcome.Reject(
@@ -236,10 +236,9 @@ private fun invalidIdReject(): InboundOutcome.Reject = InboundOutcome.Reject(
     id = null,
 )
 
-/** The request metadata carrying a request-scoped claim, or `null` when this body makes none. */
 @OptIn(ExperimentalMcpApi::class)
-private fun claimOf(body: JsonObject): RequestMeta? {
-    val meta = (body["params"] as? JsonObject)?.get("_meta") as? JsonObject ?: return null
+internal fun claimOf(params: JsonElement?): RequestMeta? {
+    val meta = (params as? JsonObject)?.get("_meta") as? JsonObject ?: return null
     return RequestMeta(meta).takeIf { PROTOCOL_VERSION_META_KEY in meta }
 }
 
