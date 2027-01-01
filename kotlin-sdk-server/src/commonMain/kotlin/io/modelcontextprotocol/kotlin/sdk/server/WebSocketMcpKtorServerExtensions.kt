@@ -23,9 +23,12 @@ private val logger = KotlinLogging.logger {}
 // Ktor's default maxFrameSize does not limit inbound messages at all.
 private const val DEFAULT_MAX_FRAME_SIZE: Long = 16L * 1024 * 1024
 
+private const val DEFAULT_FRAME_QUEUE_CAPACITY: Int = 16
+
 /**
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
+ * Set `channels` when installing the `WebSockets` plugin: by default Ktor does not limit the frame queues.
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
  *
  * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
@@ -52,6 +55,7 @@ public fun Route.mcpWebSocket(
 /**
  * Configures the Ktor Application to handle Model Context Protocol (MCP) over WebSocket.
  *
+ * Set `channels` when installing the `WebSockets` plugin: by default Ktor does not limit the frame queues.
  * Set `maxFrameSize` when installing the `WebSockets` plugin: by default Ktor does not limit inbound messages.
  *
  * @param enableDnsRebindingProtection whether to install [DnsRebindingProtection] on this route. Defaults to `true`.
@@ -91,6 +95,10 @@ public fun Application.mcpWebSocket(
 ) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
+        channels {
+            incoming = bounded(DEFAULT_FRAME_QUEUE_CAPACITY)
+            outgoing = bounded(DEFAULT_FRAME_QUEUE_CAPACITY)
+        }
     }
 
     routing {
@@ -118,6 +126,10 @@ public fun Application.mcpWebSocket(
 ) {
     install(WebSockets) {
         maxFrameSize = DEFAULT_MAX_FRAME_SIZE
+        channels {
+            incoming = bounded(DEFAULT_FRAME_QUEUE_CAPACITY)
+            outgoing = bounded(DEFAULT_FRAME_QUEUE_CAPACITY)
+        }
     }
 
     routing {

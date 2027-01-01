@@ -3,7 +3,6 @@ package io.modelcontextprotocol.kotlin.sdk.server
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -421,20 +420,13 @@ class StreamableHttpServerTransportTest {
     }
 
     @Test
-    fun `json response for a large batch answers every request`() = testApplication {
+    fun `batch of more than 100 messages is rejected`() = testApplication {
         val client = jsonClient()
         postEndpoint().answerRequests()
         val sessionId = client.initialize()
-        val requests = List(50_000) { JSONRPCRequest(id = RequestId("ping-$it"), method = "ping") }
 
-        // Each response used to rescan the whole batch, making this POST quadratic in its size.
-        val response = withTimeout(10.seconds) { client.postMessages(sessionId, *requests.toTypedArray()) }
-
-        response.status shouldBe HttpStatusCode.OK
-        val ids = response.body<List<JSONRPCResponse>>().map { it.id }
-        // Not shouldContainExactlyInAnyOrder: that matcher is quadratic itself, too slow for this many ids.
-        ids shouldHaveSize requests.size
-        ids.toSet() shouldBe requests.map { it.id }.toSet()
+        client.postMessages(sessionId, *Array(100) { toolsList("$it") }).status shouldBe HttpStatusCode.OK
+        client.postMessages(sessionId, *Array(101) { toolsList("$it") }).status shouldBe HttpStatusCode.BadRequest
     }
 
     @Test
