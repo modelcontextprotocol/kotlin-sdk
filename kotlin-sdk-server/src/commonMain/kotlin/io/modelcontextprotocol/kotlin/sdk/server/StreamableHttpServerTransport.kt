@@ -41,7 +41,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -59,6 +61,8 @@ internal val PRE_READ_BODY: AttributeKey<String> = AttributeKey("mcp-pre-read-bo
 private const val MCP_PROTOCOL_VERSION_HEADER = "mcp-protocol-version"
 private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
 private const val MIN_PRIMING_EVENT_PROTOCOL_VERSION = "2025-11-25"
+private const val MAX_INITIALIZE_SIZE = 32 * 1024
+private const val JSON_VALUE_OVERHEAD = 256L
 
 /** How long closing an SSE session may wait on a slow client before giving up. */
 private val SSE_SESSION_CLOSE_TIMEOUT: Duration = 1.seconds
@@ -468,6 +472,16 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                         HttpStatusCode.BadRequest,
                         RPCError.ErrorCode.INVALID_REQUEST,
                         "Invalid Request: Only one initialization request is allowed",
+                        initializationRequest.id,
+                    )
+                    return
+                }
+                val size = initializationRequest.params?.estimatedSize() ?: 0
+                if (size > MAX_INITIALIZE_SIZE) {
+                    call.reject(
+                        HttpStatusCode.PayloadTooLarge,
+                        RPCError.ErrorCode.INVALID_REQUEST,
+                        "Invalid Request: initialize parameters are too large",
                         initializationRequest.id,
                     )
                     return
@@ -893,6 +907,12 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
         sessionId?.let { this.response.headers.append(MCP_SESSION_ID_HEADER, it) }
         this.response.status(HttpStatusCode.OK)
     }
+}
+
+private fun JsonElement.estimatedSize(): Long = JSON_VALUE_OVERHEAD + when (this) {
+    is JsonPrimitive -> content.length.toLong()
+    is JsonArray -> sumOf { it.estimatedSize() }
+    is JsonObject -> entries.sumOf { (key, value) -> key.length + value.estimatedSize() }
 }
 
 /**
