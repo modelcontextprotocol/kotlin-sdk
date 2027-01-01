@@ -30,9 +30,6 @@ server:
 client:
   # SEP-2322 multi round-trip requests
   - sep-2322-client-request-state
-  # SEP-2243 x-mcp-header
-  - http-custom-headers
-  - http-invalid-tool-headers
   # SEP-2106 JSON Schema keywords
   - json-schema-2020-12-preservation:json-schema-2020-12-client-additionalProperties-preserved
   - json-schema-2020-12-preservation:sep-2106-client-composition-keywords-preserved
