@@ -40,7 +40,7 @@ public const val LOG_LEVEL_META_KEY: String = "io.modelcontextprotocol/logLevel"
 public const val SERVER_INFO_META_KEY: String = "io.modelcontextprotocol/serverInfo"
 
 @OptIn(ExperimentalMcpApi::class)
-private val ENVELOPE_META_KEYS: Set<String> = setOf(
+internal val ENVELOPE_META_KEYS: Set<String> = setOf(
     PROTOCOL_VERSION_META_KEY,
     CLIENT_INFO_META_KEY,
     CLIENT_CAPABILITIES_META_KEY,
@@ -51,8 +51,7 @@ private val ENVELOPE_META_KEYS: Set<String> = setOf(
  * The protocol fields a client attaches to every request's `_meta`.
  *
  * These travel per request rather than per connection, so a server can serve a request without
- * consulting anything an earlier request established. Read one with [RequestMeta.toEnvelope],
- * write one with [toMeta].
+ * consulting anything an earlier request established.
  *
  * @property protocolVersion the protocol version this request is made under
  * @property clientCapabilities capabilities the client declares for this request. An empty value

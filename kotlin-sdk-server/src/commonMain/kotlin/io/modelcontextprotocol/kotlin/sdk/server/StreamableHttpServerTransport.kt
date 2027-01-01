@@ -16,6 +16,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.sse.ServerSSESession
 import io.ktor.util.AttributeKey
 import io.ktor.util.collections.ConcurrentMap
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
 import io.modelcontextprotocol.kotlin.sdk.shared.TransportSendOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
@@ -27,6 +28,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.MODERN_PROTOCOL_VERSIONS
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
@@ -118,7 +120,7 @@ private class StreamRequests(val ids: List<RequestId>) {
  *
  * @param configuration Transport configuration. See [Configuration] for available options.
  */
-@OptIn(ExperimentalUuidApi::class, ExperimentalAtomicApi::class)
+@OptIn(ExperimentalUuidApi::class, ExperimentalAtomicApi::class, ExperimentalMcpApi::class)
 public class StreamableHttpServerTransport(private val configuration: Configuration) : AbstractTransport() {
 
     @Deprecated("Use default constructor with explicit Configuration()", level = DeprecationLevel.ERROR)
@@ -496,8 +498,22 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
                     sessionId?.let { onSessionInitialized?.invoke(it) }
                 }
             } else {
-                val requestId = messages.filterIsInstance<JSONRPCRequest>().firstOrNull()?.id
+                val requests = messages.filterIsInstance<JSONRPCRequest>()
+                val requestId = requests.firstOrNull()?.id
                 if (!validateSession(call, requestId) || !validateProtocolVersion(call, requestId)) return
+
+                val modernRequest = requests.firstOrNull {
+                    claimOf(it.params)?.claimedProtocolVersion in MODERN_PROTOCOL_VERSIONS
+                }
+                if (modernRequest != null) {
+                    call.reject(
+                        HttpStatusCode.BadRequest,
+                        RPCError.ErrorCode.HEADER_MISMATCH,
+                        "Bad Request: MCP-Protocol-Version does not match the protocol version in _meta",
+                        modernRequest.id,
+                    )
+                    return
+                }
             }
 
             val hasRequest = messages.any { it is JSONRPCRequest }

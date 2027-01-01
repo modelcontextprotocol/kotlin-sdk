@@ -55,6 +55,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.PROTOCOL_VERSION_META_KEY
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
@@ -252,6 +253,22 @@ class StreamableHttpServerTransportTest {
 
         response.status shouldBe HttpStatusCode.BadRequest
         response.body<JSONRPCError>().id shouldBe RequestId("test-1")
+    }
+
+    @Test
+    fun `request naming a modern version in _meta is rejected`() = testApplication {
+        val client = jsonClient()
+        postEndpoint().answerRequests()
+        val sessionId = client.initialize().shouldNotBeNull()
+        val params = """{"_meta": {"$PROTOCOL_VERSION_META_KEY": "$LATEST_MODERN_VERSION"}}"""
+        val modernRequest = toolsList("modern").copy(params = McpJson.parseToJsonElement(params))
+
+        val response = client.postMessages(sessionId, toolsList("plain"), modernRequest)
+
+        response.status shouldBe HttpStatusCode.BadRequest
+        val error = response.body<JSONRPCError>()
+        error.id shouldBe modernRequest.id
+        error.error.code shouldBe RPCError.ErrorCode.HEADER_MISMATCH
     }
 
     @Test
