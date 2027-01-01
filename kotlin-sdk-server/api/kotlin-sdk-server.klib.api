@@ -7,6 +7,10 @@
 
 // Library unique name: <io.modelcontextprotocol:kotlin-sdk-server>
 abstract interface io.modelcontextprotocol.kotlin.sdk.server/ClientConnection { // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection|null[0]
+    abstract val clientCapabilities // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.clientCapabilities|{}clientCapabilities[0]
+        abstract fun <get-clientCapabilities>(): io.modelcontextprotocol.kotlin.sdk.types/ClientCapabilities // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.clientCapabilities.<get-clientCapabilities>|<get-clientCapabilities>(){}[0]
+    abstract val clientInfo // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.clientInfo|{}clientInfo[0]
+        abstract fun <get-clientInfo>(): io.modelcontextprotocol.kotlin.sdk.types/Implementation? // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.clientInfo.<get-clientInfo>|<get-clientInfo>(){}[0]
     abstract val sessionId // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.sessionId|{}sessionId[0]
         abstract fun <get-sessionId>(): kotlin/String // io.modelcontextprotocol.kotlin.sdk.server/ClientConnection.sessionId.<get-sessionId>|<get-sessionId>(){}[0]
 

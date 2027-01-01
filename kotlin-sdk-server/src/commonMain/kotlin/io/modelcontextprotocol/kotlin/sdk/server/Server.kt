@@ -316,7 +316,7 @@ public open class Server(
                 handleListTools()
             }
             session.setRequestHandler<CallToolRequest>(Method.Defined.ToolsCall) { request, extra ->
-                handleCallTool(session, request, requestScoped = extra.isRequestScoped)
+                handleCallTool(RequestClientConnection(session, extra), request, requestScoped = extra.isRequestScoped)
             }
         }
 
@@ -325,8 +325,8 @@ public open class Server(
             session.setRequestHandler<ListPromptsRequest>(Method.Defined.PromptsList) { _, _ ->
                 handleListPrompts()
             }
-            session.setRequestHandler<GetPromptRequest>(Method.Defined.PromptsGet) { request, _ ->
-                handleGetPrompt(session, request)
+            session.setRequestHandler<GetPromptRequest>(Method.Defined.PromptsGet) { request, extra ->
+                handleGetPrompt(RequestClientConnection(session, extra), request)
             }
         }
 
@@ -335,8 +335,8 @@ public open class Server(
             session.setRequestHandler<ListResourcesRequest>(Method.Defined.ResourcesList) { _, _ ->
                 handleListResources()
             }
-            session.setRequestHandler<ReadResourceRequest>(Method.Defined.ResourcesRead) { request, _ ->
-                handleReadResource(session, request)
+            session.setRequestHandler<ReadResourceRequest>(Method.Defined.ResourcesRead) { request, extra ->
+                handleReadResource(RequestClientConnection(session, extra), request)
             }
             session.setRequestHandler<ListResourceTemplatesRequest>(Method.Defined.ResourcesTemplatesList) { _, _ ->
                 handleListResourceTemplates()
@@ -849,7 +849,7 @@ public open class Server(
     }
 
     private suspend fun handleCallTool(
-        session: ServerSession,
+        connection: ClientConnection,
         request: CallToolRequest,
         requestScoped: Boolean,
     ): CallToolResult {
@@ -869,7 +869,7 @@ public open class Server(
         return try {
             logger.trace { "Executing tool ${requestParams.name} with input: ${requestParams.arguments}" }
             tool.run {
-                session.clientConnection.handler(request)
+                connection.handler(request)
             }
         } catch (e: CancellationException) {
             throw e
@@ -901,7 +901,7 @@ public open class Server(
         return ListPromptsResult(prompts = prompts.values.map { it.prompt })
     }
 
-    private suspend fun handleGetPrompt(session: ServerSession, request: GetPromptRequest): GetPromptResult {
+    private suspend fun handleGetPrompt(connection: ClientConnection, request: GetPromptRequest): GetPromptResult {
         val requestParams = request.params
         logger.debug { "Handling get prompt request for: ${requestParams.name}" }
         val prompt = promptRegistry.get(requestParams.name)
@@ -913,7 +913,7 @@ public open class Server(
                 )
             }
         return prompt.run {
-            session.clientConnection.messageProvider(request)
+            connection.messageProvider(request)
         }
     }
 
@@ -926,13 +926,16 @@ public open class Server(
     private fun skillFile(uri: String): ResourceContents? =
         skillRegistry.values.values.firstNotNullOfOrNull { it.contentByUri[uri] }
 
-    private suspend fun handleReadResource(session: ServerSession, request: ReadResourceRequest): ReadResourceResult {
+    private suspend fun handleReadResource(
+        connection: ClientConnection,
+        request: ReadResourceRequest,
+    ): ReadResourceResult {
         val uri = request.params.uri
         logger.debug { "Handling read resource request for: $uri" }
 
         // Priority 1: exact URI match
         resourceRegistry.get(uri)?.let { resource ->
-            return resource.run { session.clientConnection.readHandler(request) }
+            return resource.run { connection.readHandler(request) }
         }
         skillFile(uri)?.let { content ->
             return ReadResourceResult(listOf(content))
@@ -959,7 +962,7 @@ public open class Server(
             }
 
         logger.debug { "Matched resource template '${template.key}' for URI: $uri" }
-        return template.run { session.clientConnection.readHandler(request, matchResult.variables) }
+        return template.run { connection.readHandler(request, matchResult.variables) }
     }
 
     private fun handleListResourceTemplates(): ListResourceTemplatesResult {
