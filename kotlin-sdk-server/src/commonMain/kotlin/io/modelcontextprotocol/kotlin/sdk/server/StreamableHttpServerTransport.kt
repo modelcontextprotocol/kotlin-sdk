@@ -67,6 +67,8 @@ private const val JSON_VALUE_OVERHEAD = 256L
 /** How long closing an SSE session may wait on a slow client before giving up. */
 private val SSE_SESSION_CLOSE_TIMEOUT: Duration = 1.seconds
 
+private const val MAX_BATCH_SIZE = 100
+
 /**
  * A holder for an active request call.
  * If [StreamableHttpServerTransport.Configuration.enableJsonResponse] is true, the session is null.
@@ -848,6 +850,15 @@ public class StreamableHttpServerTransport(private val configuration: Configurat
 
         return when (val element = McpJson.parseToJsonElement(body)) {
             is JsonObject -> listOf(McpJson.decodeFromJsonElement(element))
+
+            is JsonArray if element.size > MAX_BATCH_SIZE -> {
+                call.reject(
+                    HttpStatusCode.BadRequest,
+                    RPCError.ErrorCode.INVALID_REQUEST,
+                    "Invalid Request: batch size exceeds maximum of $MAX_BATCH_SIZE messages",
+                )
+                null
+            }
 
             is JsonArray -> McpJson.decodeFromJsonElement<List<JSONRPCMessage>>(element)
 
