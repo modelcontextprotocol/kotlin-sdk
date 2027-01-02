@@ -1349,8 +1349,17 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             meta = request.params?.meta,
         )
         return withContext(connection.handlerScope.coroutineContext.minusKey(Job)) {
-            handler(request.toJSON().copy(id = id), extra) as? InputResponse
-                ?: error("The handler for ${request.method.value} returned no input response")
+            val response = try {
+                handler(request.toJSON().copy(id = id), extra)
+            } catch (e: CancellationException) {
+                ensureActive()
+                throw McpException(
+                    code = RPCError.ErrorCode.INTERNAL_ERROR,
+                    message = "The handler for ${request.method.value} was cancelled",
+                    cause = e,
+                )
+            }
+            response as? InputResponse ?: error("The handler for ${request.method.value} returned no input response")
         }
     }
 

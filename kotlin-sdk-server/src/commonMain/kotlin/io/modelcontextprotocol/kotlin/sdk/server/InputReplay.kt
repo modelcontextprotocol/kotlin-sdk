@@ -24,6 +24,7 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 private const val KEY_PREFIX = "kotlin-sdk-"
+private const val HANDLER_KEY_PREFIX = "${KEY_PREFIX}handler-"
 
 internal class InputReplay(
     val session: ServerSession,
@@ -79,7 +80,9 @@ internal suspend fun <T : Request> ServerSession.replay(
         job.cancelChildren(interruption)
         throw interruption
     }
-    val ownAnswers = answers.filterKeys { !it.startsWith(KEY_PREFIX) }
+    val ownAnswers = answers
+        .filterKeys { !it.startsWith(KEY_PREFIX) || it.startsWith(HANDLER_KEY_PREFIX) }
+        .mapKeys { (key, _) -> key.removePrefix(HANDLER_KEY_PREFIX) }
     val result = try {
         withContext(replay) { handler(request.withInput(ownAnswers.ifEmpty { null }, state?.handlerState)) }
     } catch (e: InputRequiredException) {
@@ -94,7 +97,12 @@ internal suspend fun <T : Request> ServerSession.replay(
 
     if (result is InputRequiredResult) {
         result.inputRequests?.values?.forEach { clientConnection.requireClientCapabilities(it) }
-        result.copy(requestState = requestStates.encode(request, replay.usedAnswers, result.requestState))
+        result.copy(
+            inputRequests = result.inputRequests?.mapKeys { (key, _) ->
+                if (key.startsWith(KEY_PREFIX)) HANDLER_KEY_PREFIX + key else key
+            },
+            requestState = requestStates.encode(request, replay.usedAnswers, result.requestState),
+        )
     } else {
         result
     }

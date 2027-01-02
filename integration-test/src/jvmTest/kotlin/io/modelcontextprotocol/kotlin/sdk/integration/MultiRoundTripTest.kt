@@ -35,6 +35,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InputRequiredResult
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
@@ -298,6 +299,21 @@ class MultiRoundTripTest {
     }
 
     @Test
+    fun `a tool should pass on an input required result of another server`() = runBlocking {
+        val upstream = connect { text(ask("Upstream?")) }
+        val client = connect {
+            when (val result = upstream.callOnce(it.params.inputResponses)) {
+                is InputRequiredResult -> throw InputRequiredException(result)
+                else -> result as CallToolResult
+            }
+        }
+
+        client.callTool("tool", emptyMap()).text() shouldBe "answer to Upstream?"
+        client.close()
+        upstream.close()
+    }
+
+    @Test
     fun `input requests the client did not declare should be refused`() = runBlocking {
         val client = connect(capabilities = ClientCapabilities()) {
             throw InputRequiredException(askFor("name"))
@@ -351,7 +367,7 @@ private fun CallToolResult.text() = (content.single() as TextContent).text
 private suspend fun ClientConnection.ask(message: String): String =
     createElicitation(message, question).content?.getValue("value")?.jsonPrimitive?.content.orEmpty()
 
-private suspend fun Client.callOnce(inputResponses: Map<String, ElicitResult>? = null): RequestResult =
+private suspend fun Client.callOnce(inputResponses: Map<String, InputResponse>? = null): RequestResult =
     request(CallToolRequest(CallToolRequestParams("tool", inputResponses = inputResponses)))
 
 @OptIn(ExperimentalMcpApi::class)
