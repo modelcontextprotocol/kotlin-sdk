@@ -7,6 +7,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport.StderrSeverity.FATAL
+import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport.StderrSeverity.INFO
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.Buffer
 import kotlinx.io.asSource
 import kotlinx.io.buffered
@@ -80,6 +82,32 @@ class StdioClientTransportErrorHandlingTest {
 
         closeCount shouldBe 1
         errors.single().shouldBeInstanceOf<McpException>().message shouldContain "FATAL: critical error"
+    }
+
+    @Test
+    fun `should classify stderr one line at a time`(): Unit = runBlocking(Dispatchers.IO) {
+        val stdinWriter = PipedOutputStream()
+        val classified = mutableListOf<String>()
+        val transport = StdioClientTransport(
+            input = PipedInputStream(stdinWriter).asSource().buffered(),
+            output = Buffer(),
+            // Both lines arrive in a single read
+            error = Buffer().apply { writeString("server starting\r\nFATAL: boom\n") },
+            classifyStderr = { line ->
+                classified += line
+                if (line.startsWith("FATAL")) FATAL else INFO
+            },
+        )
+        val closed = CompletableDeferred<Unit>()
+        transport.onClose { closed.complete(Unit) }
+
+        transport.start()
+        val closedOnFatal = withTimeoutOrNull(5.seconds) { closed.await() } != null
+        stdinWriter.close() // lets the blocked stdin reader finish so close() can complete
+        transport.close()
+
+        classified shouldBe listOf("server starting", "FATAL: boom")
+        closedOnFatal shouldBe true
     }
 
     @Test

@@ -39,7 +39,9 @@ import kotlinx.io.IOException
 import kotlinx.io.Sink
 import kotlinx.io.Source
 import kotlinx.io.buffered
+import kotlinx.io.indexOf
 import kotlinx.io.readByteArray
+import kotlinx.io.readString
 import kotlinx.io.writeString
 import kotlinx.serialization.SerializationException
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -100,6 +102,11 @@ public class StdioClientTransport @JvmOverloads public constructor(
          * 8KB is optimal for most systems (matches default page size).
          */
         const val BUFFER_SIZE = 8 * 1024L
+
+        /** Longest stderr line buffered while waiting for its terminator. */
+        const val MAX_STDERR_LINE_SIZE = 64 * 1024L
+
+        const val LF: Byte = 0x0A
     }
 
     /**
@@ -154,14 +161,7 @@ public class StdioClientTransport @JvmOverloads public constructor(
                     error?.let { source ->
                         launch(ioCoroutineContext) {
                             logger.debug { "Read stderr coroutine started." }
-                            readSource(
-                                stream = ProcessStream.Stderr,
-                                source = source,
-                                channel = this@channelFlow,
-                            ) { bytes ->
-                                val str = bytes.decodeToString()
-                                send(Event.StderrEvent(str))
-                            }
+                            readStderrLines(source = source, channel = this@channelFlow)
                         }
                     }
                 }
@@ -321,6 +321,28 @@ public class StdioClientTransport @JvmOverloads public constructor(
         } finally {
             buffer.clear()
         }
+    }
+
+    /**
+     * Reads [source] and hands each stderr line to the collector without its line terminator,
+     * however the bytes were split across reads.
+     */
+    private suspend fun CoroutineScope.readStderrLines(source: Source, channel: ProducerScope<Event>) {
+        val pending = Buffer()
+        readSource(stream = ProcessStream.Stderr, source = source, channel = channel) { bytes ->
+            pending.write(bytes)
+            while (true) {
+                val lf = pending.indexOf(LF)
+                if (lf == -1L) break
+                val line = pending.readString(lf).removeSuffix("\r")
+                pending.skip(1)
+                if (line.isNotEmpty()) channel.send(Event.StderrEvent(line))
+            }
+            // An unterminated line past the cap is classified as is rather than buffered without bound.
+            if (pending.size > MAX_STDERR_LINE_SIZE) channel.send(Event.StderrEvent(pending.readString()))
+        }
+        // A last line without a terminator is still classified.
+        if (!pending.exhausted()) channel.send(Event.StderrEvent(pending.readString()))
     }
 
     private enum class ProcessStream { Stdin, Stderr, Stdout }
