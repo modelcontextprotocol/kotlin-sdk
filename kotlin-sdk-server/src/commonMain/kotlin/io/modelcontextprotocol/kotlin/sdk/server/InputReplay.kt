@@ -1,6 +1,7 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestURLParams
 import io.modelcontextprotocol.kotlin.sdk.types.InputRequest
@@ -11,7 +12,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.Request
 import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.withInput
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,35 +23,43 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
+private const val KEY_PREFIX = "kotlin-sdk-"
+
 internal class InputReplay(
     val session: ServerSession,
-    private val job: Job,
     private val answers: Map<String, InputResponse>,
+    private val askClient: suspend (InputRequest, RequestOptions?) -> InputResponse,
 ) : AbstractCoroutineContextElement(InputReplay) {
 
     private val mutex = Mutex()
-    private val asked = mutableMapOf<String, InputRequest>()
+    private val asked = mutableSetOf<String>()
+    private val pending = mutableMapOf<String, InputRequest>()
+    private val newAnswers = mutableMapOf<String, InputResponse>()
 
-    val unanswered: Map<String, InputRequest> get() = asked - answers.keys
+    val unanswered: Map<String, InputRequest> get() = pending.toMap()
 
-    val usedAnswers: Map<String, InputResponse> get() = answers.filterKeys { it in asked }
+    val usedAnswers: Map<String, InputResponse> get() = answers.filterKeys { it in asked } + newAnswers
 
-    suspend fun ask(request: InputRequest): InputResponse {
+    suspend fun ask(request: InputRequest, options: RequestOptions?): InputResponse {
         currentCoroutineContext().ensureActive()
         val question = when (val params = request.params) {
             is ElicitRequestURLParams -> ElicitRequest(params.copy(elicitationId = null))
             else -> request
         }
-        val digest = question.digest().toHexString()
+        val digest = KEY_PREFIX + question.digest().toHexString()
         val key = mutex.withLock {
-            val repeats = asked.keys.count { it.startsWith(digest) }
-            "$digest-$repeats".also { asked[it] = question }
+            val repeats = asked.count { it.startsWith(digest) }
+            "$digest-$repeats".also {
+                asked += it
+                if (it !in answers) pending[it] = question
+            }
         }
-        answers[key]?.let { return it }
-
-        val interruption = CancellationException("Waiting for the client to answer ${request.method.value}")
-        job.cancelChildren(interruption)
-        throw interruption
+        return answers[key] ?: askClient(request, options).also {
+            mutex.withLock {
+                pending -= key
+                newAnswers[key] = it
+            }
+        }
     }
 
     companion object Key : CoroutineContext.Key<InputReplay>
@@ -65,9 +73,15 @@ internal suspend fun <T : Request> ServerSession.replay(
 ): RequestResult? = coroutineScope {
     val state = params.requestState?.let { requestStates.decode(request, it) }
     val answers = state?.answers.orEmpty() + params.inputResponses.orEmpty()
-    val replay = InputReplay(this@replay, coroutineContext.job, answers)
+    val job = coroutineContext.job
+    val replay = InputReplay(this@replay, answers) { question, _ ->
+        val interruption = CancellationException("Waiting for the client to answer ${question.method.value}")
+        job.cancelChildren(interruption)
+        throw interruption
+    }
+    val ownAnswers = answers.filterKeys { !it.startsWith(KEY_PREFIX) }
     val result = try {
-        withContext(replay) { handler(request.withInput(answers.ifEmpty { null }, state?.handlerState)) }
+        withContext(replay) { handler(request.withInput(ownAnswers.ifEmpty { null }, state?.handlerState)) }
     } catch (e: InputRequiredException) {
         e.result
     } catch (e: Exception) {

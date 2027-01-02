@@ -299,7 +299,7 @@ class ProtocolConcurrencyTest {
     }
 
     @Test
-    fun `at most maxConcurrentHandlers input requests are answered concurrently`() = runTest {
+    fun `at most maxConcurrentHandlers input requests of a result are answered concurrently`() = runTest {
         val (protocol, _) = connected(maxConcurrentHandlers = 2)
         var answering = 0
         protocol.fallbackRequestHandler = { _, _ ->
@@ -307,10 +307,12 @@ class ProtocolConcurrencyTest {
             awaitCancellation()
         }
 
-        repeat(5) { backgroundScope.launch { protocol.answer("$it", ListRootsRequest()) } }
+        repeat(2) {
+            backgroundScope.launch { protocol.answerAll(List(5) { "$it" to ListRootsRequest() }.toMap()) }
+        }
         runCurrent()
 
-        answering shouldBe 2
+        answering shouldBe 4
     }
 
     @Test

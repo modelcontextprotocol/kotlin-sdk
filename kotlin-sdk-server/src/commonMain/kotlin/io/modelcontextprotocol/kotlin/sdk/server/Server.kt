@@ -892,17 +892,9 @@ public open class Server(
             // that as a JSON-RPC error, and on HTTP it is the one in-band code that is not 200.
             // The handshake revisions define no such code, so their requests keep the failed result.
             if (requestScoped && e.code == RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY) throw e
-            logger.error(e) { "Error executing tool ${requestParams.name}" }
-            CallToolResult(
-                content = listOf(TextContent(text = "Error executing tool ${requestParams.name}: ${e.message}")),
-                isError = true,
-            )
+            failedToolResult(requestParams.name, e)
         } catch (e: Exception) {
-            logger.error(e) { "Error executing tool ${requestParams.name}" }
-            CallToolResult(
-                content = listOf(TextContent(text = "Error executing tool ${requestParams.name}: ${e.message}")),
-                isError = true,
-            )
+            failedToolResult(requestParams.name, e)
         }
     }
 
@@ -1186,3 +1178,8 @@ public open class Server(
 
 @OptIn(ExperimentalMcpApi::class)
 private val RequestHandlerExtra.isRequestScoped: Boolean get() = envelope != null
+
+internal fun failedToolResult(name: String, cause: Exception): CallToolResult {
+    logger.error(cause) { "Error executing tool $name" }
+    return CallToolResult(content = listOf(TextContent("Error executing tool $name: ${cause.message}")), isError = true)
+}

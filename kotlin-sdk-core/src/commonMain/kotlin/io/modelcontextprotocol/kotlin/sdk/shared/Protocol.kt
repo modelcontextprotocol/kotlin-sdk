@@ -1349,10 +1349,8 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
             meta = request.params?.meta,
         )
         return withContext(connection.handlerScope.coroutineContext.minusKey(Job)) {
-            connection.executionSemaphore.withPermit {
-                handler(request.toJSON().copy(id = id), extra) as? InputResponse
-                    ?: error("The handler for ${request.method.value} returned no input response")
-            }
+            handler(request.toJSON().copy(id = id), extra) as? InputResponse
+                ?: error("The handler for ${request.method.value} returned no input response")
         }
     }
 
@@ -1360,30 +1358,42 @@ public abstract class Protocol(@PublishedApi internal val options: ProtocolOptio
     protected suspend fun <T : Request, R : RequestResult?> repeatWithInput(
         request: T,
         answer: suspend (RequestId, InputRequest) -> InputResponse,
+        onFailure: (Exception) -> R = { throw it },
         send: suspend (T) -> R,
     ): R {
         var result = send(request)
         var rounds = 0
         while (result is InputRequiredResult) {
-            if (rounds++ == MAX_INPUT_ROUNDS) {
-                throw McpException(
-                    code = RPCError.ErrorCode.INTERNAL_ERROR,
-                    message = "${request.method.value} still requires input after $MAX_INPUT_ROUNDS rounds",
-                )
-            }
-            val connection = connectionRef.value ?: error("Not connected")
-            val inputRequests = result.inputRequests.orEmpty()
-            val inputResponses = coroutineScope {
-                val closing = launch { connection.closed.await() }
-                if (inputRequests.isEmpty()) delay(STATE_ONLY_ROUND_DELAY)
-                inputRequests
-                    .mapValues { (key, inputRequest) -> async { answer(RequestId(key), inputRequest) } }
-                    .mapValues { (_, response) -> response.await() }
-                    .also { closing.cancel() }
+            val inputResponses = try {
+                if (rounds++ == MAX_INPUT_ROUNDS) {
+                    throw McpException(
+                        code = RPCError.ErrorCode.INTERNAL_ERROR,
+                        message = "${request.method.value} still requires input after $MAX_INPUT_ROUNDS rounds",
+                    )
+                }
+                answerAll(result.inputRequests.orEmpty(), answer)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return onFailure(e)
             }
             result = send(request.withInput(inputResponses.ifEmpty { null }, result.requestState))
         }
         return result
+    }
+
+    private suspend fun answerAll(
+        inputRequests: Map<String, InputRequest>,
+        answer: suspend (RequestId, InputRequest) -> InputResponse,
+    ): Map<String, InputResponse> = coroutineScope {
+        val connection = connectionRef.value ?: error("Not connected")
+        val permits = Semaphore(options?.maxConcurrentHandlers ?: DEFAULT_MAX_CONCURRENT_HANDLERS)
+        val closing = launch { connection.closed.await() }
+        if (inputRequests.isEmpty()) delay(STATE_ONLY_ROUND_DELAY)
+        inputRequests
+            .mapValues { (key, inputRequest) -> async { permits.withPermit { answer(RequestId(key), inputRequest) } } }
+            .mapValues { (_, response) -> response.await() }
+            .also { closing.cancel() }
     }
 
     /**

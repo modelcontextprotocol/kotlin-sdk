@@ -226,17 +226,26 @@ internal class ClientConnectionImpl(private val session: ServerSession) : Client
 
     private suspend inline fun <reified T : InputResponse> ask(request: InputRequest, options: RequestOptions?): T {
         val extra = currentRequestHandlerExtra()
-        if (extra?.envelope == null) return request(request.withElicitationId(), options)
-        val replay = currentCoroutineContext()[InputReplay]?.takeIf { it.session === session } ?: throw McpException(
-            code = RPCError.ErrorCode.METHOD_NOT_FOUND,
-            message = "Protocol version ${extra.protocolVersion} allows ${request.method.value} only while " +
-                "handling tools/call, prompts/get or resources/read of the same session",
-        )
-        return replay.ask(request) as? T ?: throw McpException(
+        val replay = currentCoroutineContext()[InputReplay]?.takeIf { it.session === session }
+        val response = when {
+            replay != null -> replay.ask(request, options)
+
+            extra?.envelope == null -> send(request, options)
+
+            else -> throw McpException(
+                code = RPCError.ErrorCode.METHOD_NOT_FOUND,
+                message = "Protocol version ${extra.protocolVersion} allows ${request.method.value} only while " +
+                    "handling tools/call, prompts/get or resources/read of the same session",
+            )
+        }
+        return response as? T ?: throw McpException(
             code = RPCError.ErrorCode.INVALID_PARAMS,
             message = "The input response is not an answer to ${request.method.value}",
         )
     }
+
+    suspend fun send(request: InputRequest, options: RequestOptions?): InputResponse =
+        request(request.withElicitationId(), options)
 
     suspend fun answer(request: InputRequest, relatedRequestId: RequestId): InputResponse {
         val options = RequestOptions(relatedRequestId, timeout = INPUT_TIMEOUT)

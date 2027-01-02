@@ -137,6 +137,26 @@ class MultiRoundTripTest {
         client.close()
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a tool can ask directly and with an input required exception`(legacy: Boolean) = runBlocking {
+        val client = connect(if (legacy) VersionNegotiationMode.Legacy else VersionNegotiationMode.Auto) {
+            val file = ask("Which file?")
+            if (it.params.inputResponses == null) throw InputRequiredException(askFor("Delete $file?"))
+            text("deleted $file")
+        }
+        val asked = mutableListOf<String>()
+        client.setElicitationHandler {
+            asked += it.params.message
+            accept("file ${asked.size}")
+        }
+
+        client.callTool("tool", emptyMap()).text() shouldBe "deleted file 1"
+
+        asked shouldBe listOf("Which file?", "Delete file 1?")
+        client.close()
+    }
+
     @Test
     fun `a tool that is not ready yet should be called again after a pause`() = runBlocking {
         val ready by lazy { TimeSource.Monotonic.markNow() + 500.milliseconds }
@@ -193,6 +213,15 @@ class MultiRoundTripTest {
         }
 
         client.callTool("tool", emptyMap()).text() shouldBe "Accept"
+        client.close()
+    }
+
+    @Test
+    fun `a failed question over an older protocol version should fail the tool only`() = runBlocking {
+        val client = connect(VersionNegotiationMode.Legacy) { throw InputRequiredException(askFor("name")) }
+        client.setElicitationHandler { error("No window to ask in") }
+
+        client.callTool("tool", emptyMap()).isError shouldBe true
         client.close()
     }
 

@@ -7,6 +7,7 @@ import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.BaseRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageResult
@@ -20,6 +21,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeResult
 import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
 import io.modelcontextprotocol.kotlin.sdk.types.InputResponseRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
@@ -42,6 +44,7 @@ import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
@@ -168,14 +171,22 @@ public open class ServerSession(
 
             extra.envelope != null -> replay(request, params) { block(it, extra) }
 
-            else -> repeatWithInput(
-                request = request.withInput(null, null),
-                answer = { _, input -> clientConnection.answer(input, extra.requestId) },
-            ) {
-                try {
-                    block(it, extra)
-                } catch (e: InputRequiredException) {
-                    e.result
+            else -> {
+                var answers = emptyMap<String, InputResponse>()
+                repeatWithInput(
+                    request = request.withInput(null, null),
+                    answer = { _, input -> clientConnection.answer(input, extra.requestId) },
+                    onFailure = { e ->
+                        if (params is CallToolRequestParams) failedToolResult(params.name, e) else throw e
+                    },
+                ) {
+                    val replay = InputReplay(this, answers, clientConnection::send)
+                    try {
+                        withContext(replay) { block(it, extra) }
+                    } catch (e: InputRequiredException) {
+                        answers = replay.usedAnswers
+                        e.result
+                    }
                 }
             }
         }
