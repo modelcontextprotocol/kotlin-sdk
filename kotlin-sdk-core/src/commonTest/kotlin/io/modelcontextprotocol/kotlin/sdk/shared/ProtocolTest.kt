@@ -16,6 +16,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
@@ -145,6 +146,14 @@ class ProtocolTest {
         transport.deliver(JSONRPCNotification(method = "test/notification"))
 
         protocol.errors.single().shouldBeInstanceOf<TimeoutCancellationException>()
+    }
+
+    @Test
+    fun `should fail the call when an input handler times out`() = runTest {
+        val (protocol, _) = connectedProtocol()
+        protocol.fallbackRequestHandler = { _, _ -> withTimeout(1.seconds) { awaitCancellation() } }
+
+        shouldThrow<McpException> { protocol.answerAll(mapOf("key" to ListRootsRequest())) }
     }
 
     @Test

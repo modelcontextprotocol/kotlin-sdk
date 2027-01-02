@@ -9,6 +9,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
+import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
@@ -295,6 +296,23 @@ class ProtocolConcurrencyTest {
         advanceUntilIdle()
         entered shouldBe 4
         responsesOn(transport) shouldHaveSize 5
+    }
+
+    @Test
+    fun `at most maxConcurrentHandlers input requests of a result are answered concurrently`() = runTest {
+        val (protocol, _) = connected(maxConcurrentHandlers = 2)
+        var answering = 0
+        protocol.fallbackRequestHandler = { _, _ ->
+            answering++
+            awaitCancellation()
+        }
+
+        repeat(2) {
+            backgroundScope.launch { protocol.answerAll(List(5) { "$it" to ListRootsRequest() }.toMap()) }
+        }
+        runCurrent()
+
+        answering shouldBe 4
     }
 
     @Test

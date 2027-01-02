@@ -94,11 +94,11 @@ class ResultTypeTest {
     @Test
     fun `a result of unrecognized type should be kept as received`() {
         val decoded = McpJson.decodeFromString<RequestResult>(
-            """{"resultType": "input_required", "requestState": "abc"}""",
+            """{"resultType": "input_required", "other": "abc"}""",
         )
 
         val unknown = assertIs<UnknownResult>(decoded)
-        unknown.json.toString() shouldEqualJson """{"resultType": "input_required", "requestState": "abc"}"""
+        unknown.json.toString() shouldEqualJson """{"resultType": "input_required", "other": "abc"}"""
         unknown.resultTypeOrNull shouldBe "input_required"
 
         checkInboundResult(ProtocolEra.Legacy, unknown)

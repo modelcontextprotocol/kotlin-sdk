@@ -25,6 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.serializer
 
 private val logger = KotlinLogging.logger {}
 
@@ -331,6 +332,17 @@ private val serverRequestDeserializers: Map<String, DeserializationStrategy<Serv
 internal fun selectServerRequestDeserializer(method: String): DeserializationStrategy<ServerRequest>? =
     serverRequestDeserializers[method]
 
+internal object InputRequestPolymorphicSerializer :
+    JsonContentPolymorphicSerializer<InputRequest>(InputRequest::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<InputRequest> =
+        when (val method = element.getMethodOrNull()) {
+            Method.Defined.ElicitationCreate.value -> ElicitRequest.serializer()
+            Method.Defined.SamplingCreateMessage.value -> CreateMessageRequest.serializer()
+            Method.Defined.RootsList.value -> ListRootsRequest.serializer()
+            else -> throw SerializationException("Not an input request: '$method'")
+        }
+}
+
 /**
  * Polymorphic serializer for [Request] types.
  * Supports both client and server requests, as well as custom requests.
@@ -454,16 +466,39 @@ private fun selectUnrecognizedResult(element: JsonElement): DeserializationStrat
     }
 }
 
+private fun selectInputResponseDeserializer(jsonObject: JsonObject): DeserializationStrategy<InputResponse>? = when {
+    "model" in jsonObject && "role" in jsonObject -> CreateMessageResult.serializer()
+    "roots" in jsonObject -> ListRootsResult.serializer()
+    "action" in jsonObject -> ElicitResult.serializer()
+    else -> null
+}
+
+internal object InputResponsePolymorphicSerializer :
+    JsonContentPolymorphicSerializer<InputResponse>(InputResponse::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<InputResponse> =
+        selectInputResponseDeserializer(element.jsonObject)
+            ?: throw SerializationException("Not an input response: ${element.jsonObject.keys}")
+}
+
+internal object InputResponseSerializer :
+    JsonTransformingSerializer<InputResponse>(InputResponsePolymorphicSerializer) {
+    override fun transformSerialize(element: JsonElement): JsonElement = JsonObject(element.jsonObject - "resultType")
+}
+
+internal object InputResponsesSerializer : JsonTransformingSerializer<Map<String, InputResponse>>(serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement {
+        if (element !is JsonObject) return element
+        return JsonObject(element.filterValues { it is JsonObject && selectInputResponseDeserializer(it) != null })
+    }
+}
+
 /**
  * Selects the appropriate deserializer for client results based on JSON content.
  * Returns null if the structure doesn't match any known client result type.
  */
 private fun selectClientResultDeserializer(element: JsonElement): DeserializationStrategy<ClientResult>? {
     val jsonObject = element.jsonObject
-    return when {
-        "model" in jsonObject && "role" in jsonObject -> CreateMessageResult.serializer()
-        "roots" in jsonObject -> ListRootsResult.serializer()
-        "action" in jsonObject -> ElicitResult.serializer()
+    return selectInputResponseDeserializer(jsonObject) ?: when {
         "task" in jsonObject -> CreateTaskResult.serializer()
         "tasks" in jsonObject -> ListTasksResult.serializer()
         "taskId" in jsonObject -> GetTaskResult.serializer()
@@ -478,9 +513,12 @@ private fun selectClientResultDeserializer(element: JsonElement): Deserializatio
 @OptIn(ExperimentalMcpApi::class)
 private fun selectServerResultDeserializer(element: JsonElement): DeserializationStrategy<ServerResult>? {
     val jsonObject = element.jsonObject
+    val isInputRequired = jsonObject.resultTypeString() == INPUT_REQUIRED_RESULT_TYPE &&
+        ("inputRequests" in jsonObject || "requestState" in jsonObject)
     // Initialize is matched before discovery: only it carries protocolVersion, so a result that
     // extends it with a supportedVersions field of its own is not mistaken for discovery.
     return when {
+        isInputRequired -> InputRequiredResult.serializer()
         "protocolVersion" in jsonObject && "capabilities" in jsonObject -> InitializeResult.serializer()
         "supportedVersions" in jsonObject && "capabilities" in jsonObject -> DiscoverResult.serializer()
         "completion" in jsonObject -> CompleteResult.serializer()

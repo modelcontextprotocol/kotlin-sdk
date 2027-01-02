@@ -275,9 +275,12 @@ public data class ReadResourceRequest(override val params: ReadResourceRequestPa
 @Serializable
 public data class ReadResourceRequestParams(
     val uri: String,
+    @Serializable(with = InputResponsesSerializer::class)
+    override val inputResponses: Map<String, InputResponse>? = null,
+    override val requestState: String? = null,
     @SerialName("_meta")
     override val meta: RequestMeta? = null,
-) : RequestParams
+) : InputResponseRequestParams
 
 /**
  * The server's response to a [ReadResourceRequest] from the client.

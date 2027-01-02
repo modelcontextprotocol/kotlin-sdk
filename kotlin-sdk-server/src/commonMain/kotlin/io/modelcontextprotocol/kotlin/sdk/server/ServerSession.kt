@@ -1,9 +1,13 @@
 package io.modelcontextprotocol.kotlin.sdk.server
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.Protocol
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.BaseRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageResult
@@ -17,6 +21,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeRequest
 import io.modelcontextprotocol.kotlin.sdk.types.InitializeResult
 import io.modelcontextprotocol.kotlin.sdk.types.InitializedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponse
+import io.modelcontextprotocol.kotlin.sdk.types.InputResponseRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
@@ -26,15 +32,19 @@ import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.Method.Defined
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
+import io.modelcontextprotocol.kotlin.sdk.types.Request
 import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
+import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SetLevelRequest
+import io.modelcontextprotocol.kotlin.sdk.types.withInput
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.getAndUpdate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.ExperimentalUuidApi
@@ -146,7 +156,41 @@ public open class ServerSession(
         enableConcurrentDispatch()
     }
 
-    internal val clientConnection: ClientConnection = ClientConnectionImpl(this)
+    internal val clientConnection = ClientConnectionImpl(this)
+
+    internal val requestStates = RequestStateCodec(options.requestStateKey)
+
+    @OptIn(ExperimentalMcpApi::class, InternalMcpApi::class)
+    override fun <T : Request> wrapRequestHandler(
+        method: Method,
+        block: suspend (T, RequestHandlerExtra) -> RequestResult?,
+    ): suspend (T, RequestHandlerExtra) -> RequestResult? = { request, extra ->
+        val params = request.params
+        when {
+            params !is InputResponseRequestParams -> block(request, extra)
+
+            extra.envelope != null -> replay(request, params) { block(it, extra) }
+
+            else -> {
+                var answers = emptyMap<String, InputResponse>()
+                repeatWithInput(
+                    request = request.withInput(null, null),
+                    answer = { _, input -> clientConnection.answer(input, extra.requestId) },
+                    onFailure = { e ->
+                        if (params is CallToolRequestParams) failedToolResult(params.name, e) else throw e
+                    },
+                ) {
+                    val replay = InputReplay(this, answers, clientConnection::send)
+                    try {
+                        withContext(replay) { block(it, extra) }
+                    } catch (e: InputRequiredException) {
+                        answers = replay.usedAnswers
+                        e.result
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * Registers a callback to be invoked when the server has completed initialization.
@@ -471,7 +515,7 @@ public open class ServerSession(
     ): ListRootsResult {
         logger.debug { "Listing roots with params: $params" }
         val requestParams = params.takeIf { it.isNotEmpty() }?.let { BaseRequestParams(RequestMeta(it)) }
-        return request(ListRootsRequest(requestParams), options)
+        return clientConnection.listRoots(ListRootsRequest(requestParams), options)
     }
 
     /**

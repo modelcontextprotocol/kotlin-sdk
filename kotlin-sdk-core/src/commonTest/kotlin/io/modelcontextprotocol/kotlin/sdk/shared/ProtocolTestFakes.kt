@@ -1,6 +1,11 @@
 package io.modelcontextprotocol.kotlin.sdk.shared
 
+import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotificationParams
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequest
+import io.modelcontextprotocol.kotlin.sdk.types.InputRequiredResult
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCError
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
@@ -8,7 +13,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.Method
+import io.modelcontextprotocol.kotlin.sdk.types.Request
 import io.modelcontextprotocol.kotlin.sdk.types.RequestId
+import io.modelcontextprotocol.kotlin.sdk.types.RequestResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -28,6 +35,12 @@ internal class TestProtocol(options: ProtocolOptions? = null, override val negot
     fun enableConcurrency() {
         enableConcurrentDispatch()
     }
+
+    @OptIn(InternalMcpApi::class)
+    suspend fun answerAll(inputRequests: Map<String, InputRequest>) = repeatWithInput<Request, RequestResult>(
+        request = CallToolRequest(CallToolRequestParams("tool")),
+        answer = ::answerInputRequest,
+    ) { InputRequiredResult(inputRequests) }
 
     override fun onInitializedNotification() {
         initializedNotificationCount++

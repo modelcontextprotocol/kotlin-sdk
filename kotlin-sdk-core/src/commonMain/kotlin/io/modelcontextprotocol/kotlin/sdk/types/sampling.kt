@@ -129,7 +129,7 @@ public data class SamplingMessage(
  * @property params The parameters for the sampling request, including messages and model preferences.
  */
 @Serializable
-public data class CreateMessageRequest(override val params: CreateMessageRequestParams) : ServerRequest {
+public data class CreateMessageRequest(override val params: CreateMessageRequestParams) : InputRequest {
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault
     override val method: Method = Method.Defined.SamplingCreateMessage
@@ -287,7 +287,7 @@ public data class CreateMessageResult(
     val resultType: String = COMPLETE_RESULT_TYPE,
     @SerialName("_meta")
     override val meta: ResultMeta? = null,
-) : ClientResult {
+) : InputResponse {
     init {
         require(content.isNotEmpty()) { "content must contain at least one block" }
     }

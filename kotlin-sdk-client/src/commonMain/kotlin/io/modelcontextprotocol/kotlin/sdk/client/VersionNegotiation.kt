@@ -22,8 +22,8 @@ public sealed interface VersionNegotiationMode {
     /**
      * The plain `initialize` handshake, byte-identical to a client built without this option.
      *
-     * The default, and the only lifecycle offering sampling, elicitation, roots, `ping`,
-     * `logging/setLevel` and resource subscriptions; the request-scoped lifecycle has none of them.
+     * The default, and the only lifecycle offering `ping`, `logging/setLevel` and resource
+     * subscriptions; the request-scoped lifecycle has none of them.
      */
     public data object Legacy : VersionNegotiationMode
 

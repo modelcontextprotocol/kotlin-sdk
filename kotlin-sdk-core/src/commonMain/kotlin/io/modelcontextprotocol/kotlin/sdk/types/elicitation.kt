@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonObject
  * @property params The elicitation parameters — either form or URL mode.
  */
 @Serializable
-public data class ElicitRequest(override val params: ElicitRequestParams) : ServerRequest {
+public data class ElicitRequest(override val params: ElicitRequestParams) : InputRequest {
     @EncodeDefault
     public override val method: Method = Method.Defined.ElicitationCreate
 
@@ -150,7 +150,7 @@ public data class ElicitRequestFormParams(
 @Serializable
 public data class ElicitRequestURLParams(
     override val message: String,
-    val elicitationId: String,
+    val elicitationId: String? = null,
     val url: String,
     val task: TaskMetadata? = null,
     @SerialName("_meta")
@@ -178,7 +178,7 @@ public data class ElicitResult(
     val resultType: String = COMPLETE_RESULT_TYPE,
     @SerialName("_meta")
     override val meta: ResultMeta? = null,
-) : ClientResult {
+) : InputResponse {
 
     init {
         require(action == Action.Accept || content == null) {
