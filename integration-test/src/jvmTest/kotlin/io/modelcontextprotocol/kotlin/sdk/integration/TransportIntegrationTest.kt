@@ -10,27 +10,34 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.modelcontextprotocol.kotlin.sdk.client.Client
+import io.modelcontextprotocol.kotlin.sdk.client.ClientOptions
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.mcpSseTransport
 import io.modelcontextprotocol.kotlin.sdk.client.mcpWebSocketTransport
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import io.modelcontextprotocol.kotlin.sdk.server.mcp
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.server.mcpWebSocket
 import io.modelcontextprotocol.kotlin.sdk.shared.Transport
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.ClientCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
+import io.modelcontextprotocol.kotlin.sdk.types.Root
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
+import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.test.utils.actualPort
 import io.modelcontextprotocol.kotlin.test.utils.runIntegrationTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -46,13 +53,15 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.nio.channels.Channels
 import java.nio.channels.Pipe
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.engine.cio.CIO as ClientCIO
 import io.ktor.server.cio.CIO as ServerCIO
 
 /**
  * Checks what differs between transports: message framing, large payloads,
- * response correlation on a shared connection, and session routing.
+ * response correlation on a shared connection, session routing, and the
+ * path a server's own request and the client's answer to it take.
  * Feature semantics are covered by the in-memory server tests.
  */
 class TransportIntegrationTest {
@@ -98,6 +107,30 @@ class TransportIntegrationTest {
         }
 
         texts shouldBe (0 until CONCURRENT_CALLS).map { "call-$it" }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    fun `server request is answered by the client`(kind: TransportKind) = runTransportTest(kind) {
+        val root = Root(uri = "file:///home/user/project", name = "project")
+        val reachable = CompletableDeferred<Unit>()
+        connect(ClientCapabilities(roots = ClientCapabilities.Roots())) {
+            addRoots(listOf(root))
+            setNotificationHandler<ToolListChangedNotification>(Method.Defined.NotificationsToolsListChanged) {
+                reachable.complete(Unit)
+                CompletableDeferred(Unit)
+            }
+        }
+        val session = serverSession()
+
+        // Over Streamable HTTP connect() returns before the client's GET stream is open, and the server drops
+        // what it sends outside a call until then (#1262). A dropped request would never be answered, so probe first.
+        while (!reachable.isCompleted) {
+            session.sendToolListChanged()
+            delay(10.milliseconds)
+        }
+
+        session.listRoots().roots shouldBe listOf(root)
     }
 
     @ParameterizedTest
@@ -152,12 +185,17 @@ class TransportIntegrationTest {
             }?.startSuspend(wait = false)
         }
 
-        suspend fun connect(): Client {
-            val client = Client(Implementation("test-client", "1.0.0"))
+        suspend fun connect(
+            capabilities: ClientCapabilities = ClientCapabilities(),
+            configure: Client.() -> Unit = {},
+        ): Client {
+            val client = Client(Implementation("test-client", "1.0.0"), ClientOptions(capabilities)).apply(configure)
             clients += client
             client.connect(clientTransport())
             return client
         }
+
+        fun serverSession(): ServerSession = server.sessions.values.single()
 
         suspend fun close() {
             clients.forEach { it.close() }
