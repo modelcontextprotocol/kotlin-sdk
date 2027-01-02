@@ -33,6 +33,7 @@ jobs:
           - kotlinlang-mcp-server
           - simple-streamable-server
           - weather-stdio-server
+          - parallel-tool-calls
 
     name: Build Sample (${{ matrix.sample }})
     timeout-minutes: 10
