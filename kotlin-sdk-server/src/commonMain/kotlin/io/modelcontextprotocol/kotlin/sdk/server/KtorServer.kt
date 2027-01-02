@@ -227,9 +227,14 @@ private fun Application.mcpStreamableHttp(
 
             sse {
                 // Already checked by the session guard.
-                val transport = call.request.sessionId()?.let { sessions.touch(it) } ?: return@sse
-                sseHeartbeatConfig?.let { config -> heartbeat(config) }
-                transport.handleRequest(this, call)
+                try {
+                    val transport = call.request.sessionId()?.let { sessions.touch(it) } ?: return@sse
+                    sseHeartbeatConfig?.let { config -> heartbeat(config) }
+                    transport.handleRequest(this, call)
+                } finally {
+                    // The guard reserved the standalone stream; an exit that never attached it must not keep it.
+                    call.releaseReservedStandaloneStream()
+                }
             }
 
             post {
@@ -651,6 +656,8 @@ private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<
             }
             if (!transport.validateProtocolVersion(call)) return@onCall
             call.response.header(MCP_SESSION_ID_HEADER, sessionId)
+            // The response starts before sse {} runs; from here on the client may send requests that must be routed.
+            transport.reserveStandaloneStream(call)
         }
     }
     install(guard)

@@ -39,6 +39,7 @@ import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -202,7 +203,8 @@ public class StreamableHttpClientTransport(
 
         if (response.status == HttpStatusCode.Accepted) {
             if (message is JSONRPCNotification && message.method == "notifications/initialized") {
-                openStandaloneStream(onResumptionToken = options?.onResumptionToken)
+                // connect() must not return before the server can route requests to this client.
+                openStandaloneStream(onResumptionToken = options?.onResumptionToken).await()
             }
             return
         }
@@ -310,21 +312,29 @@ public class StreamableHttpClientTransport(
         logger.debug { "Session terminated successfully" }
     }
 
-    private fun openStandaloneStream(onResumptionToken: ((String) -> Unit)?) {
+    /** Returns a deferred that completes once the first connection attempt has been answered or has failed. */
+    private fun openStandaloneStream(onResumptionToken: ((String) -> Unit)?): CompletableDeferred<Unit> {
+        val firstAttemptDone = CompletableDeferred<Unit>()
         // Cancel-and-replace: cancel() signals the previous job, join() inside
         // the new coroutine ensures it completes before we start collecting.
         // This is intentionally non-suspend to avoid blocking performSend.
         val previousJob = standaloneSseJob
         previousJob?.cancel()
         standaloneSseJob = scope.launch(CoroutineName("StreamableHttpTransport.collect#${hashCode()}")) {
-            previousJob?.join()
-            runSseStream(
-                resumptionToken = null,
-                replayMessageId = null,
-                onResumptionToken = onResumptionToken,
-                initialServerRetryDelay = null,
-            )
+            try {
+                previousJob?.join()
+                runSseStream(
+                    resumptionToken = null,
+                    replayMessageId = null,
+                    onResumptionToken = onResumptionToken,
+                    initialServerRetryDelay = null,
+                    firstAttemptDone = firstAttemptDone,
+                )
+            } finally {
+                firstAttemptDone.complete(Unit)
+            }
         }
+        return firstAttemptDone
     }
 
     /**
@@ -357,6 +367,7 @@ public class StreamableHttpClientTransport(
         replayMessageId: RequestId?,
         onResumptionToken: ((String) -> Unit)?,
         initialServerRetryDelay: Duration?,
+        firstAttemptDone: CompletableDeferred<Unit>? = null,
     ) {
         var lastEventId = resumptionToken
         var serverRetryDelay = initialServerRetryDelay
@@ -370,7 +381,12 @@ public class StreamableHttpClientTransport(
             }
             needsDelay = true
 
-            val result = when (val cr = connectSse(lastEventId, replayMessageId, onResumptionToken)) {
+            val connectResult = connectSse(lastEventId, replayMessageId, onResumptionToken) {
+                firstAttemptDone?.complete(Unit)
+            }
+            // A failed attempt never reaches the response handler, so it is answered here.
+            firstAttemptDone?.complete(Unit)
+            val result = when (val cr = connectResult) {
                 is ConnectResult.Success -> {
                     attempt = 0
                     cr.stream
@@ -398,6 +414,7 @@ public class StreamableHttpClientTransport(
         lastEventId: String?,
         replayMessageId: RequestId?,
         onResumptionToken: ((String) -> Unit)?,
+        onResponse: () -> Unit = {},
     ): ConnectResult {
         logger.debug { "Client attempting to start SSE session at url: $url" }
         return try {
@@ -408,6 +425,8 @@ public class StreamableHttpClientTransport(
                 lastEventId?.let { headers.append(MCP_RESUMPTION_TOKEN_HEADER, it) }
                 requestBuilder()
             }.execute { response ->
+                // Headers are in: the server has the GET registered, even if the stream runs on for a long time.
+                onResponse()
                 when {
                     response.isEventStream() -> {
                         logger.debug { "Client SSE session started successfully." }
