@@ -169,6 +169,12 @@ public class io/modelcontextprotocol/kotlin/sdk/server/Server {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/modelcontextprotocol/kotlin/sdk/server/ServerDslKt {
+	public static final fun prompts (Lio/modelcontextprotocol/kotlin/sdk/server/Server;Lkotlin/jvm/functions/Function1;)V
+	public static final fun resources (Lio/modelcontextprotocol/kotlin/sdk/server/Server;Lkotlin/jvm/functions/Function1;)V
+	public static final fun tools (Lio/modelcontextprotocol/kotlin/sdk/server/Server;Lkotlin/jvm/functions/Function1;)V
+}
+
 public final class io/modelcontextprotocol/kotlin/sdk/server/ServerOptions : io/modelcontextprotocol/kotlin/sdk/shared/ProtocolOptions {
 	public fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;)V
 	public fun <init> (Lio/modelcontextprotocol/kotlin/sdk/types/ServerCapabilities;Z)V
@@ -182,6 +188,16 @@ public final class io/modelcontextprotocol/kotlin/sdk/server/ServerOptions : io/
 	public final fun getDiscoverTtlMs ()J
 	public final fun getResourceTemplateMatcherFactory ()Lio/modelcontextprotocol/kotlin/sdk/utils/ResourceTemplateMatcherFactory;
 	public final fun getSendServerInfo ()Z
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/server/ServerPromptsBuilder {
+	public final fun prompt (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function3;)V
+	public static synthetic fun prompt$default (Lio/modelcontextprotocol/kotlin/sdk/server/ServerPromptsBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/server/ServerResourcesBuilder {
+	public final fun resource (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function3;)V
+	public static synthetic fun resource$default (Lio/modelcontextprotocol/kotlin/sdk/server/ServerResourcesBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
 }
 
 public class io/modelcontextprotocol/kotlin/sdk/server/ServerSession : io/modelcontextprotocol/kotlin/sdk/shared/Protocol {
@@ -221,6 +237,11 @@ public class io/modelcontextprotocol/kotlin/sdk/server/ServerSession : io/modelc
 	public final fun sendResourceUpdated (Lio/modelcontextprotocol/kotlin/sdk/types/ResourceUpdatedNotification;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendToolListChanged (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/modelcontextprotocol/kotlin/sdk/server/ServerToolsBuilder {
+	public final fun tool (Ljava/lang/String;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ToolSchema;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ToolSchema;Lio/modelcontextprotocol/kotlin/sdk/types/ToolAnnotations;Lio/modelcontextprotocol/kotlin/sdk/types/ToolExecution;Lkotlinx/serialization/json/JsonObject;Lkotlin/jvm/functions/Function3;)V
+	public static synthetic fun tool$default (Lio/modelcontextprotocol/kotlin/sdk/server/ServerToolsBuilder;Ljava/lang/String;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ToolSchema;Ljava/lang/String;Lio/modelcontextprotocol/kotlin/sdk/types/ToolSchema;Lio/modelcontextprotocol/kotlin/sdk/types/ToolAnnotations;Lio/modelcontextprotocol/kotlin/sdk/types/ToolExecution;Lkotlinx/serialization/json/JsonObject;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
 }
 
 public final class io/modelcontextprotocol/kotlin/sdk/server/SseServerTransport : io/modelcontextprotocol/kotlin/sdk/shared/AbstractTransport {
