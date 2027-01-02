@@ -3,7 +3,6 @@ package io.modelcontextprotocol.kotlin.sdk.server
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -25,6 +24,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.install
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -37,6 +37,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.ktor.sse.ServerSentEvent
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
 import io.ktor.utils.io.discard
 import io.ktor.utils.io.readLine
 import io.modelcontextprotocol.kotlin.sdk.types.CancelledNotification
@@ -49,6 +50,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCRequest
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCResponse
 import io.modelcontextprotocol.kotlin.sdk.types.LATEST_HANDSHAKE_VERSION
+import io.modelcontextprotocol.kotlin.sdk.types.LATEST_MODERN_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesResult
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsResult
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
@@ -217,6 +219,25 @@ class StreamableHttpServerTransportTest {
         response.status shouldBe HttpStatusCode.BadRequest
         response.headers[MCP_SESSION_ID_HEADER] shouldBe null
         response.body<JSONRPCError>().id shouldBe request.id
+    }
+
+    @OptIn(InternalAPI::class)
+    @Test
+    fun `init request with a handshake and a modern version header returns a header mismatch`() = testApplication {
+        val client = jsonClient()
+        val versions = listOf(LATEST_HANDSHAKE_VERSION, LATEST_MODERN_VERSION)
+        application {
+            intercept(ApplicationCallPipeline.Plugins) { context.request.setHeader("mcp-protocol-version", versions) }
+        }
+        postEndpoint().answerRequests()
+
+        val response = client.post(path) {
+            streamableHeaders()
+            setBody(initializeRequest())
+        }
+
+        response.status shouldBe HttpStatusCode.BadRequest
+        response.body<JSONRPCError>().error.code shouldBe RPCError.ErrorCode.HEADER_MISMATCH
     }
 
     @Test
@@ -399,20 +420,13 @@ class StreamableHttpServerTransportTest {
     }
 
     @Test
-    fun `json response for a large batch answers every request`() = testApplication {
+    fun `batch of more than 100 messages is rejected`() = testApplication {
         val client = jsonClient()
         postEndpoint().answerRequests()
         val sessionId = client.initialize()
-        val requests = List(50_000) { JSONRPCRequest(id = RequestId("ping-$it"), method = "ping") }
 
-        // Each response used to rescan the whole batch, making this POST quadratic in its size.
-        val response = withTimeout(10.seconds) { client.postMessages(sessionId, *requests.toTypedArray()) }
-
-        response.status shouldBe HttpStatusCode.OK
-        val ids = response.body<List<JSONRPCResponse>>().map { it.id }
-        // Not shouldContainExactlyInAnyOrder: that matcher is quadratic itself, too slow for this many ids.
-        ids shouldHaveSize requests.size
-        ids.toSet() shouldBe requests.map { it.id }.toSet()
+        client.postMessages(sessionId, *Array(100) { toolsList("$it") }).status shouldBe HttpStatusCode.OK
+        client.postMessages(sessionId, *Array(101) { toolsList("$it") }).status shouldBe HttpStatusCode.BadRequest
     }
 
     @Test

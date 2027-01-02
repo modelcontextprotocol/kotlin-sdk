@@ -3,26 +3,18 @@ package io.modelcontextprotocol.kotlin.sdk.client
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.sse.ClientSSESession
-import io.ktor.client.plugins.sse.SSEClientException
-import io.ktor.client.plugins.sse.sseSession
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
-import io.ktor.client.request.delete
 import io.ktor.client.request.headers
-import io.ktor.client.request.post
+import io.ktor.client.request.prepareDelete
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.charsets.TooLongLineException
-import io.ktor.utils.io.readUTF8Line
 import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.InternalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.shared.AbstractClientTransport
@@ -72,14 +64,6 @@ private const val MCP_SESSION_ID_HEADER = "mcp-session-id"
 private const val MCP_RESUMPTION_TOKEN_HEADER = "Last-Event-ID"
 
 /**
- * Default maximum size, in characters, of a single inline SSE event assembled from a POST response.
- *
- * Mirrors the stdio transport's 16 MiB frame cap: a server that streams `data:` lines without ever
- * terminating the event cannot grow the client's buffer without bound.
- */
-private const val DEFAULT_MAX_INLINE_SSE_EVENT_SIZE: Int = 16 * 1024 * 1024
-
-/**
  * Represents an error from the Streamable HTTP transport.
  *
  * @property code HTTP status code associated with the error, or `null` if unavailable
@@ -87,12 +71,6 @@ private const val DEFAULT_MAX_INLINE_SSE_EVENT_SIZE: Int = 16 * 1024 * 1024
  */
 public class StreamableHttpError(public val code: Int? = null, message: String? = null) :
     Exception("Streamable HTTP error: $message")
-
-private sealed interface ConnectResult {
-    data class Success(val session: ClientSSESession) : ConnectResult
-    data object NonRetryable : ConnectResult
-    data object Failed : ConnectResult
-}
 
 /**
  * Client transport implementing the MCP Streamable HTTP transport specification.
@@ -109,9 +87,8 @@ private sealed interface ConnectResult {
  * @param client Ktor HTTP client used for all requests
  * @param url MCP endpoint URL
  * @param reconnectionOptions reconnection backoff and retry-limit settings for the SSE stream
- * @param maxInlineSseEventSize maximum size, in characters, of a single inline SSE event parsed from a
- *      POST response; a server that exceeds it (including by never terminating an event) fails the send
- *      with [io.modelcontextprotocol.kotlin.sdk.shared.TooLongFrameException]. Defaults to 16 MiB.
+ * @param maxInlineSseEventSize maximum size of one SSE event or of any other reply body, 16 MiB by default. A larger
+ *      one fails the send or, on the GET stream, closes that stream and goes to [onError].
  * @param requestBuilder builder applied to every outgoing HTTP request, e.g. for adding auth headers
  */
 @OptIn(InternalMcpApi::class)
@@ -119,7 +96,7 @@ public class StreamableHttpClientTransport(
     private val client: HttpClient,
     private val url: String,
     private val reconnectionOptions: ReconnectionOptions = ReconnectionOptions(),
-    private val maxInlineSseEventSize: Int = DEFAULT_MAX_INLINE_SSE_EVENT_SIZE,
+    private val maxInlineSseEventSize: Int = DEFAULT_MAX_REPLY_SIZE,
     private val requestBuilder: HttpRequestBuilder.() -> Unit = {},
 ) : AbstractClientTransport() {
 
@@ -174,6 +151,12 @@ public class StreamableHttpClientTransport(
         val serverRetryDelay: Duration? = null,
     )
 
+    private sealed interface ConnectResult {
+        data class Success(val stream: SseStreamResult) : ConnectResult
+        data object NonRetryable : ConnectResult
+        data object Failed : ConnectResult
+    }
+
     override suspend fun initialize() {
         logger.debug { "Client transport is starting..." }
     }
@@ -200,15 +183,22 @@ public class StreamableHttpClientTransport(
         }
 
         val jsonBody = McpJson.encodeToString(message)
-        val response = client.post(url) {
+        client.preparePost(url) {
+            followRedirectsWithinOrigin(client)
             applyCommonHeaders(this)
             applyStandardPostHeaders(this, message)
             headers.append(HttpHeaders.Accept, "${ContentType.Application.Json}, ${ContentType.Text.EventStream}")
             contentType(ContentType.Application.Json)
             setBody(jsonBody)
             requestBuilder()
-        }
+        }.execute { response -> handlePostResponse(message, response, options) }
+    }
 
+    private suspend fun handlePostResponse(
+        message: JSONRPCMessage,
+        response: HttpResponse,
+        options: TransportSendOptions?,
+    ) {
         response.headers[MCP_SESSION_ID_HEADER]?.let { sessionId = it }
 
         if (response.status == HttpStatusCode.Accepted) {
@@ -220,7 +210,7 @@ public class StreamableHttpClientTransport(
         }
 
         if (!response.status.isSuccess()) {
-            val body = response.bodyAsText()
+            val body = response.bodyAsTextWithLimit(maxInlineSseEventSize)
             rejectionAnswering(message, response.status, body)?.let {
                 _onMessage(it)
                 return
@@ -230,9 +220,10 @@ public class StreamableHttpClientTransport(
         }
 
         when (response.contentType()?.withoutParameters()) {
-            ContentType.Application.Json -> response.bodyAsText().takeIf { it.isNotEmpty() }?.let { json ->
-                _onMessage(McpJson.decodeFromString<JSONRPCMessage>(json))
-            }
+            ContentType.Application.Json ->
+                response.bodyAsTextWithLimit(maxInlineSseEventSize).takeIf { it.isNotEmpty() }?.let { json ->
+                    _onMessage(McpJson.decodeFromString<JSONRPCMessage>(json))
+                }
 
             ContentType.Text.EventStream -> {
                 val replayMessageId = if (message is JSONRPCRequest) message.id else null
@@ -248,7 +239,7 @@ public class StreamableHttpClientTransport(
             }
 
             else -> {
-                val body = response.bodyAsText()
+                val body = response.bodyAsTextWithLimit(maxInlineSseEventSize)
                 if (response.contentType() == null && body.isBlank()) return
 
                 val ct = response.contentType()?.toString() ?: "<none>"
@@ -301,16 +292,17 @@ public class StreamableHttpClientTransport(
     public suspend fun terminateSession() {
         if (sessionId == null) return
         logger.debug { "Terminating session: $sessionId" }
-        val response = client.delete(url) {
+        val status = client.prepareDelete(url) {
+            followRedirectsWithinOrigin(client)
             applyCommonHeaders(this)
             requestBuilder()
-        }
+        }.execute { it.status }
 
         // 405 means server doesn't support explicit session termination
-        if (!response.status.isSuccess() && response.status != HttpStatusCode.MethodNotAllowed) {
+        if (!status.isSuccess() && status != HttpStatusCode.MethodNotAllowed) {
             val error = StreamableHttpError(
-                response.status.value,
-                "Failed to terminate session: ${response.status.description}",
+                status.value,
+                "Failed to terminate session: ${status.description}",
             )
             logger.error(error) { "Failed to terminate session" }
             throw error
@@ -389,13 +381,15 @@ public class StreamableHttpClientTransport(
             }
             needsDelay = true
 
-            // Connect
-            val connectResult = connectSse(lastEventId)
+            val connectResult = connectSse(lastEventId, replayMessageId, onResumptionToken) {
+                firstAttemptDone?.complete(Unit)
+            }
+            // A failed attempt never reaches the response handler, so it is answered here.
             firstAttemptDone?.complete(Unit)
-            val session = when (val cr = connectResult) {
+            val result = when (val cr = connectResult) {
                 is ConnectResult.Success -> {
                     attempt = 0
-                    cr.session
+                    cr.stream
                 }
 
                 ConnectResult.NonRetryable -> return
@@ -410,35 +404,52 @@ public class StreamableHttpClientTransport(
                 }
             }
 
-            // Collect
-            val result = collectSse(session, replayMessageId, onResumptionToken)
             lastEventId = result.lastEventId ?: lastEventId
             serverRetryDelay = result.serverRetryDelay ?: serverRetryDelay
             if (result.receivedResponse) break
         }
     }
 
-    private suspend fun connectSse(lastEventId: String?): ConnectResult {
+    private suspend fun connectSse(
+        lastEventId: String?,
+        replayMessageId: RequestId?,
+        onResumptionToken: ((String) -> Unit)?,
+        onResponse: () -> Unit = {},
+    ): ConnectResult {
         logger.debug { "Client attempting to start SSE session at url: $url" }
         return try {
-            val session = client.sseSession(urlString = url, showRetryEvents = true) {
-                method = HttpMethod.Get
+            client.prepareEventStream(url) {
+                followRedirectsWithinOrigin(client)
                 applyCommonHeaders(this)
                 accept(ContentType.Application.Json)
                 lastEventId?.let { headers.append(MCP_RESUMPTION_TOKEN_HEADER, it) }
                 requestBuilder()
+            }.execute { response ->
+                // Headers are in: the server has the GET registered, even if the stream runs on for a long time.
+                onResponse()
+                when {
+                    response.isEventStream() -> {
+                        logger.debug { "Client SSE session started successfully." }
+                        ConnectResult.Success(collectSse(response, replayMessageId, onResumptionToken))
+                    }
+
+                    isNonRetryableSseError(response) -> ConnectResult.NonRetryable
+
+                    else -> {
+                        logger.debug { "SSE connection failed: ${response.status}" }
+                        ConnectResult.Failed
+                    }
+                }
             }
-            logger.debug { "Client SSE session started successfully." }
-            ConnectResult.Success(session)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SSEClientException) {
-            if (isNonRetryableSseError(e)) {
-                ConnectResult.NonRetryable
-            } else {
-                logger.debug { "SSE connection failed: ${e.message}" }
-                ConnectResult.Failed
-            }
+        } catch (e: RedirectNotFollowedException) {
+            logger.warn { e.message }
+            _onError(StreamableHttpError(null, e.message))
+            ConnectResult.NonRetryable
+        } catch (e: TooLongFrameException) {
+            _onError(e)
+            ConnectResult.NonRetryable
         } catch (e: Exception) {
             logger.debug { "SSE connection failed: ${e.message}" }
             ConnectResult.Failed
@@ -454,13 +465,9 @@ public class StreamableHttpClientTransport(
         return delay.coerceAtMost(reconnectionOptions.maxReconnectionDelay)
     }
 
-    /**
-     * Checks if an SSE session error is non-retryable (404, 405, JSON-only).
-     * Returns `true` if non-retryable (should stop trying), `false` otherwise.
-     */
-    private fun isNonRetryableSseError(e: SSEClientException): Boolean {
-        val responseStatus = e.response?.status
-        val responseContentType = e.response?.contentType()
+    private fun isNonRetryableSseError(response: HttpResponse): Boolean {
+        val responseStatus = response.status
+        val responseContentType = response.contentType()
 
         return when {
             responseStatus == HttpStatusCode.NotFound && sessionId != null -> {
@@ -536,7 +543,7 @@ public class StreamableHttpClientTransport(
     }
 
     private suspend fun collectSse(
-        session: ClientSSESession,
+        response: HttpResponse,
         replayMessageId: RequestId?,
         onResumptionToken: ((String) -> Unit)?,
     ): SseStreamResult {
@@ -545,7 +552,7 @@ public class StreamableHttpClientTransport(
         var localLastEventId: String? = null
         var localServerRetryDelay: Duration? = null
         try {
-            session.incoming.collect { event ->
+            response.serverSentEvents(maxInlineSseEventSize).endOnDisconnect().collect { event ->
                 event.retry?.let { localServerRetryDelay = it.milliseconds }
                 event.id?.let {
                     localLastEventId = it
@@ -569,6 +576,8 @@ public class StreamableHttpClientTransport(
             }
         } catch (_: CancellationException) {
             // ignore
+        } catch (e: TooLongFrameException) {
+            throw e
         } catch (t: Throwable) {
             _onError(t)
         }
@@ -581,69 +590,28 @@ public class StreamableHttpClientTransport(
         onResumptionToken: ((String) -> Unit)?,
     ): SseStreamResult {
         logger.trace { "Handling inline SSE from POST response" }
-        val channel = response.bodyAsChannel()
 
         var hasPrimingEvent = false
         var receivedResponse = false
         var localLastEventId: String? = null
         var localServerRetryDelay: Duration? = null
-        val sb = StringBuilder()
-        var id: String? = null
-        var eventName: String? = null
 
-        suspend fun dispatch(id: String?, eventName: String?, data: String) {
-            id?.let {
+        response.serverSentEvents(maxInlineSseEventSize).collect { event ->
+            event.retry?.let { localServerRetryDelay = it.milliseconds }
+            event.id?.let {
                 localLastEventId = it
                 hasPrimingEvent = true
                 onResumptionToken?.invoke(it)
             }
-            if (data.isBlank()) {
-                return
-            }
-            if (eventName == null || eventName == "message") {
-                val msg = McpJson.decodeFromString<JSONRPCMessage>(data)
-                if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
-                _onMessage(msg.withReplayId(replayMessageId))
-            }
-            if (eventName == "error") {
-                _onError(StreamableHttpError(null, data))
-                return
-            }
-        }
-
-        while (!channel.isClosedForRead) {
-            // Bound each line so a server that streams a line without ever terminating it cannot
-            // exhaust client memory; readUTF8Line returns null at the end of the stream.
-            val line = try {
-                channel.readUTF8Line(maxInlineSseEventSize)
-            } catch (_: TooLongLineException) {
-                throw TooLongFrameException(maxInlineSseEventSize.toLong() + 1, maxInlineSseEventSize)
-            }
-            if (line == null) break
-            if (line.isEmpty()) {
-                dispatch(id = id, eventName = eventName, data = sb.toString())
-                // reset
-                id = null
-                eventName = null
-                sb.clear()
-                continue
-            }
-            when {
-                line.startsWith("id:") -> id = line.substringAfter("id:").trim()
-
-                line.startsWith("event:") -> eventName = line.substringAfter("event:").trim()
-
-                line.startsWith("data:") -> {
-                    sb.append(line.substringAfter("data:").trim())
-                    // Cap an event assembled from many data: lines that never sees a terminating blank line.
-                    if (sb.length > maxInlineSseEventSize) {
-                        throw TooLongFrameException(sb.length.toLong(), maxInlineSseEventSize)
-                    }
+            val data = event.data ?: return@collect
+            when (event.event) {
+                null, "message" -> {
+                    val msg = McpJson.decodeFromString<JSONRPCMessage>(data)
+                    if (msg is JSONRPCResponse || msg is JSONRPCError) receivedResponse = true
+                    _onMessage(msg.withReplayId(replayMessageId))
                 }
 
-                line.startsWith("retry:") -> line.substringAfter("retry:").trim().toLongOrNull()?.let {
-                    localServerRetryDelay = it.milliseconds
-                }
+                "error" -> _onError(StreamableHttpError(null, data))
             }
         }
         return SseStreamResult(hasPrimingEvent, receivedResponse, localLastEventId, localServerRetryDelay)

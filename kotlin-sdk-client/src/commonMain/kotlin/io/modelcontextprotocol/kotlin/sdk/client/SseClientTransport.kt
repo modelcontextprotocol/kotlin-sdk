@@ -3,17 +3,17 @@ package io.modelcontextprotocol.kotlin.sdk.client
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.sse.ClientSSESession
-import io.ktor.client.plugins.sse.sseSession
+import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.append
-import io.ktor.http.hostWithPortIfSpecified
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.parseUrl
 import io.ktor.http.protocolWithAuthority
@@ -25,12 +25,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -52,45 +52,45 @@ internal const val SSE_DEPRECATION_MESSAGE =
 public class SseClientTransport(
     private val client: HttpClient,
     private val urlString: String?,
-    private val reconnectionTime: Duration? = null,
+    reconnectionTime: Duration? = null,
     private val requestBuilder: HttpRequestBuilder.() -> Unit = {},
 ) : AbstractClientTransport() {
 
     override val logger: KLogger = KotlinLogging.logger {}
 
+    init {
+        if (reconnectionTime != null) logger.warn { "reconnectionTime is ignored, the transport does not reconnect" }
+    }
+
     private val endpoint = CompletableDeferred<String>()
 
-    private lateinit var session: ClientSSESession
-    private lateinit var scope: CoroutineScope
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     private var job: Job? = null
 
     override suspend fun initialize() {
-        session = urlString?.let {
-            client.sseSession(
-                urlString = it,
-                reconnectionTime = reconnectionTime,
-                block = requestBuilder,
-            )
-        } ?: client.sseSession(
-            reconnectionTime = reconnectionTime,
-            block = requestBuilder,
-        )
-
-        // Endpoints are validated against the origin of the SSE request, so that request must not
-        // have been redirected away from the origin the transport was configured with.
-        val requestedUrl = urlString?.let(::parseUrl)
-        val connectionUrl = session.call.request.url
-        if (requestedUrl != null) {
-            check(requestedUrl.hasSameOrigin(connectionUrl)) {
-                "SSE request to ${requestedUrl.safeOrigin} was redirected to a different origin " +
-                    connectionUrl.safeOrigin
-            }
-        }
-
-        scope = CoroutineScope(session.coroutineContext + SupervisorJob())
-
         job = scope.launch(CoroutineName("SseMcpClientTransport.connect#${hashCode()}")) {
-            collectMessages()
+            try {
+                client.prepareEventStream(urlString) {
+                    followRedirectsWithinOrigin(client)
+                    requestBuilder()
+                }.execute { response ->
+                    if (!response.isEventStream()) {
+                        throw SSEClientException(
+                            response,
+                            message = "Expected an event stream but got ${response.status}, ${response.contentType()}",
+                        )
+                    }
+
+                    collectMessages(response)
+                }
+            } catch (e: CancellationException) {
+                endpoint.cancel(e)
+                throw e
+            } catch (e: SSEClientException) {
+                endpoint.completeExceptionally(e)
+            } catch (e: Exception) {
+                endpoint.completeExceptionally(SSEClientException(cause = e, message = e.message))
+            }
         }
 
         endpoint.await()
@@ -101,25 +101,24 @@ public class SseClientTransport(
         check(job?.isActive == true) { "SseClientTransport is closed!" }
         check(endpoint.isCompleted) { "Not connected!" }
 
-        val response = client.post(endpoint.getCompleted()) {
+        client.preparePost(endpoint.getCompleted()) {
+            followRedirectsWithinOrigin(client)
             requestBuilder()
             headers.append(HttpHeaders.ContentType, ContentType.Application.Json)
             setBody(McpJson.encodeToString(message))
-        }
-
-        if (!response.status.isSuccess()) {
-            val text = response.bodyAsText()
-            error("Error POSTing to endpoint (HTTP ${response.status}): $text")
+        }.execute { response ->
+            if (!response.status.isSuccess()) {
+                val text = response.bodyAsTextWithLimit(DEFAULT_MAX_REPLY_SIZE)
+                error("Error POSTing to endpoint (HTTP ${response.status}): $text")
+            }
         }
 
         logger.debug { "Client successfully sent message via SSE $endpoint" }
     }
 
-    private suspend fun CoroutineScope.collectMessages() {
+    private suspend fun collectMessages(response: HttpResponse) {
         try {
-            session.incoming.collect { event ->
-                this@collectMessages.ensureActive()
-
+            response.serverSentEvents(DEFAULT_MAX_REPLY_SIZE).endOnDisconnect().collect { event ->
                 when (event.event) {
                     "error" -> {
                         val error = IllegalStateException("SSE error: ${event.data}")
@@ -131,15 +130,16 @@ public class SseClientTransport(
                         // The connection is open, but we need to wait for the endpoint to be received.
                     }
 
-                    "endpoint" -> handleEndpoint(event.data.orEmpty())
+                    "endpoint" -> handleEndpoint(response.request.url, event.data.orEmpty())
 
-                    else -> handleMessage(event.data.orEmpty())
+                    else -> event.data?.let { handleMessage(it) }
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             _onError(e)
+            endpoint.completeExceptionally(e)
             throw e
         } finally {
             closeResources()
@@ -147,9 +147,9 @@ public class SseClientTransport(
         }
     }
 
-    private fun handleEndpoint(eventData: String) {
+    private fun handleEndpoint(connectionUrl: Url, eventData: String) {
         val endpointUrl = try {
-            session.call.request.url.resolveEndpoint(eventData)
+            connectionUrl.resolveEndpoint(eventData)
         } catch (e: IllegalArgumentException) {
             _onError(e)
             endpoint.completeExceptionally(e)
@@ -172,8 +172,7 @@ public class SseClientTransport(
         withContext(NonCancellable) {
             job?.cancel()
             try {
-                if (::session.isInitialized) session.cancel()
-                if (::scope.isInitialized) scope.cancel()
+                scope.cancel()
                 endpoint.cancel()
             } catch (e: CancellationException) {
                 throw e
@@ -190,10 +189,6 @@ public class SseClientTransport(
  */
 private fun Url.hasSameOrigin(other: Url): Boolean =
     protocol.name == other.protocol.name && host.equals(other.host, ignoreCase = true) && port == other.port
-
-/** Scheme, host and non-default port, without user info, so it is safe to put into error messages. */
-private val Url.safeOrigin: String
-    get() = "${protocol.name}://$hostWithPortIfSpecified"
 
 /**
  * Resolves [reference] from an `endpoint` event against this SSE request URL.

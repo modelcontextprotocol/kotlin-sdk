@@ -5,10 +5,17 @@ package io.modelcontextprotocol.kotlin.sdk.client.sse
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.SocketTimeoutException
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.sse.SSEClientException
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
@@ -17,12 +24,16 @@ import io.ktor.http.HttpProtocolVersion
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.util.date.GMTDate
+import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.modelcontextprotocol.kotlin.sdk.client.RedirectNotFollowedException
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
+import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCNotification
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 
 private const val SSE_URL = "http://example.com/api/mcp/sse"
@@ -150,8 +161,7 @@ class SseClientTransportTest {
 
         val exception = shouldThrow<IllegalStateException> { sseTransport(SSE_URL, engine).start() }
 
-        exception.message shouldBe
-            "SSE request to http://example.com was redirected to a different origin http://evil.example.com"
+        exception.cause.shouldBeInstanceOf<RedirectNotFollowedException>()
         engine.capturedPosts.shouldBeEmpty()
         engine.close()
     }
@@ -183,14 +193,69 @@ class SseClientTransportTest {
         val engine = CapturingSseClientEngine(endpoint = "/messages?sessionId=abc")
         val transport = sseTransport(SSE_URL, engine)
         val closed = CompletableDeferred<Unit>()
+        val errors = mutableListOf<Throwable>()
         transport.onClose { closed.complete(Unit) }
+        transport.onError { errors += it }
 
         transport.start()
         engine.disconnectSseStream()
 
         closed.await()
+        errors.shouldBeEmpty()
         transport.close()
         engine.close()
+    }
+
+    @Test
+    fun `a socket timeout on the SSE stream is reported`() = runTest {
+        val engine = CapturingSseClientEngine(endpoint = "/messages?sessionId=abc")
+        val transport = sseTransport(SSE_URL, engine)
+        val reported = CompletableDeferred<Throwable>()
+        transport.onError { reported.complete(it) }
+        transport.start()
+
+        engine.disconnectSseStream(SocketTimeoutException(HttpRequestBuilder().build()))
+
+        reported.await().message.orEmpty() shouldContain "Socket timeout"
+        transport.close()
+        engine.close()
+    }
+
+    @Test
+    fun `keep-alive comments are not reported as errors`() = runTest {
+        val engine = CapturingSseClientEngine(endpoint = "/messages?sessionId=abc")
+        val transport = sseTransport(SSE_URL, engine)
+        val received = CompletableDeferred<JSONRPCMessage>()
+        val errors = mutableListOf<Throwable>()
+        transport.onMessage { received.complete(it) }
+        transport.onError { errors += it }
+        transport.start()
+
+        engine.writeSse(": keep-alive\n\n")
+        engine.writeSse("""data: {"jsonrpc":"2.0","method":"test"}""" + "\n\n")
+
+        received.await() shouldBe JSONRPCNotification(method = "test")
+        errors.shouldBeEmpty()
+        transport.close()
+        engine.close()
+    }
+
+    @Test
+    fun `start fails on a reply that is not an event stream without waiting for its end`() = runTest {
+        val engine = MockEngine { respond(ByteChannel(), headers = headersOf(HttpHeaders.ContentType, "text/html")) }
+
+        val exception = shouldThrow<SSEClientException> { SseClientTransport(HttpClient(engine), SSE_URL).start() }
+
+        exception.response?.status shouldBe HttpStatusCode.OK
+    }
+
+    @Test
+    fun `start fails with SSEClientException when the server is unreachable`() = runTest {
+        val engine = MockEngine { throw IOException("Connection refused") }
+
+        val exception = shouldThrow<SSEClientException> { SseClientTransport(HttpClient(engine), SSE_URL).start() }
+
+        exception.message shouldBe "Connection refused"
     }
 
     private fun sseTransport(

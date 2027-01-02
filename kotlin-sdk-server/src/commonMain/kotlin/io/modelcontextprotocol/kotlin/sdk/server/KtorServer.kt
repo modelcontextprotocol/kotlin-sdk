@@ -663,7 +663,11 @@ private fun Route.installGetSessionGuard(sessions: StreamableHttpSessionManager<
     install(guard)
 }
 
-private fun Route.installDnsRebindingProtection(enabled: Boolean, hosts: List<String>?, origins: List<String>?) {
+internal fun Route.installDnsRebindingProtection(
+    enabled: Boolean = true,
+    hosts: List<String>? = null,
+    origins: List<String>? = null,
+) {
     if (!enabled) return
     install(DnsRebindingProtection) {
         allowedHosts = hosts ?: LOCALHOST_ALLOWED_HOSTS
